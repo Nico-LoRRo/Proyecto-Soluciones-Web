@@ -1,0 +1,13 @@
+<nav class="caja-subnav" aria-label="Secciones de Caja">
+  <a routerLink="/caja" routerLinkActive="activo" [routerLinkActiveOptions]="soloCobrar">
+    <span aria-hidden="true">💵</span> Cobrar
+  </a>
+  <a routerLink="/caja/comprobantes" routerLinkActive="activo">
+    <span aria-hidden="true">🧾</span> Comprobantes
+  </a>
+  <a routerLink="/caja/turnos" routerLinkActive="activo">
+    <span aria-hidden="true">📚</span> Turnos
+  </a>
+</nav>
+
+<router-outlet />

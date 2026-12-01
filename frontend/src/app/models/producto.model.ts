@@ -1,0 +1,28 @@
+import { Categoria } from './categoria.model';
+
+export interface Producto {
+  id: number;
+  categoria: Categoria;
+  nombre: string;
+  descripcion?: string;
+  imagenUrl?: string;
+  precioVenta: number;
+  costoReferencial?: number;
+  stockActual: number;
+  stockMinimo: number;
+  disponible: boolean;
+}
+
+export interface ProductoDTO {
+  id?: number;
+  categoriaId: number;
+  categoriaNombre?: string;
+  nombre: string;
+  descripcion?: string;
+  imagenUrl?: string;
+  precioVenta: number;
+  costoReferencial?: number;
+  stockActual?: number;
+  stockMinimo?: number;
+  disponible?: boolean;
+}

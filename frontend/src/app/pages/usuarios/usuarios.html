@@ -1,0 +1,254 @@
+<div class="usuarios-contenedor">
+  <!-- Cabecera -->
+  <div class="usuarios-cabecera">
+    <div>
+      <h2>Personal y Auditoría de Seguridad</h2>
+      <p class="usuarios-subtitulo">
+        {{ personalActivo() }} {{ personalActivo() === 1 ? 'empleado activo' : 'empleados activos' }}
+        @if (totalPersonal() > personalActivo()) { · {{ totalPersonal() - personalActivo() }} inactivo{{ totalPersonal() - personalActivo() === 1 ? '' : 's' }} }
+      </p>
+    </div>
+
+    <div class="usuarios-acciones">
+      <button type="button" class="btn-secundario" (click)="cargarDatos()">🔄 Refrescar</button>
+      <button type="button" class="btn" (click)="modalCrear.set(true)">+ Nuevo Empleado</button>
+    </div>
+  </div>
+
+  <!-- Pestañas -->
+  <nav class="pestanas-usuarios" aria-label="Secciones de Personal">
+    <a class="tab-btn" routerLink="/usuarios/personal" routerLinkActive="activo" [attr.aria-current]="pestana() === 'personal' ? 'page' : null">
+      👥 Personal del Bar ({{ totalPersonal() }})
+    </a>
+    <a class="tab-btn" routerLink="/usuarios/auditoria" routerLinkActive="activo" [attr.aria-current]="pestana() === 'auditoria' ? 'page' : null">
+      🛡️ Bitácora Forense de Accesos ({{ accesos().length }})
+    </a>
+    <a class="tab-btn" routerLink="/usuarios/anulaciones" routerLinkActive="activo" [attr.aria-current]="pestana() === 'anulaciones' ? 'page' : null">
+      ✖ Anulaciones ({{ anulaciones().length }})
+    </a>
+  </nav>
+
+  <!-- PESTAÑA 1: Personal y Empleados -->
+  @if (pestana() === 'personal') {
+    <div class="seccion-personal">
+      <div class="tabla-scroll">
+      <table class="tabla-usuarios">
+        <thead>
+          <tr>
+            <th>Nombre Completo</th>
+            <th>Usuario</th>
+            <th>Rol Asignado</th>
+            <th>PIN Táctil</th>
+            <th>Estado</th>
+            <th>Fecha Alta</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of usuarios(); track u.id) {
+            <tr>
+              <td><strong>{{ u.nombreCompleto }}</strong></td>
+              <td><code>{{ u.username }}</code></td>
+              <td>
+                <span class="badge" [ngClass]="{
+                  'badge-admin': u.rol === 'ROLE_ADMIN',
+                  'badge-bartender': u.rol === 'ROLE_BARTENDER',
+                  'badge-mesero': u.rol === 'ROLE_MESERO',
+                  'badge-cajero': u.rol === 'ROLE_CAJERO'
+                }">
+                  {{ u.rol }}
+                </span>
+              </td>
+              <td>
+                <span class="pin-codigo">{{ u.tienePin === false ? 'Sin PIN' : '••••' }}</span>
+              </td>
+              <td>
+                @if (u.activo) {
+                  <span class="badge badge-libre">ACTIVO</span>
+                } @else {
+                  <span class="badge badge-ocupada">BLOQUEADO</span>
+                }
+              </td>
+              <td>{{ u.fechaCreacion | date:'shortDate' }}</td>
+              <td>
+                <div class="acciones-fila">
+                  <button type="button" class="btn btn-secundario btn-xs" (click)="abrirModalEditar(u)">
+                    Editar / PIN
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs"
+                    [class.btn-peligro]="u.activo"
+                    [class.btn-exito]="!u.activo"
+                    (click)="toggleEstado(u)">
+                    {{ u.activo ? 'Bloquear' : 'Reactivar' }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      </div>
+    </div>
+  }
+
+  <!-- PESTAÑA 2: Bitácora Forense de Auditoría -->
+  @if (pestana() === 'auditoria') {
+    <div class="seccion-auditoria">
+      <p class="auditoria-desc">
+        Registro inmutable de intentos de acceso, terminales IP de origen, método utilizado y resultado de seguridad.
+      </p>
+
+      <div class="buscador-compacto">
+        <input
+          type="text"
+          placeholder="Filtrar por usuario, IP o método (PIN / PASSWORD)..."
+          [ngModel]="filtroAuditoria()"
+          (ngModelChange)="filtroAuditoria.set($event)" />
+      </div>
+
+      <div class="tabla-scroll">
+      <table class="tabla-usuarios">
+        <thead>
+          <tr>
+            <th>Fecha / Hora</th>
+            <th>Usuario Identificado</th>
+            <th>IP Terminal</th>
+            <th>Método Autenticación</th>
+            <th>Resultado</th>
+            <th>Detalle</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of accesosFiltrados(); track a.id) {
+            <tr [class.fila-fallo]="!a.exitoso">
+              <td>{{ a.fechaHora | date:'medium' }}</td>
+              <td><strong>{{ a.usuario?.username || 'Desconocido' }}</strong></td>
+              <td><code>{{ a.ipTerminal }}</code></td>
+              <td>
+                <span class="badge badge-secundario">{{ a.metodoIngreso }}</span>
+              </td>
+              <td>
+                @if (a.exitoso) {
+                  <span class="badge badge-libre">ÉXITO</span>
+                } @else {
+                  <span class="badge badge-ocupada">DENEGADO</span>
+                }
+              </td>
+              <td>{{ a.exitoso ? 'Autenticación Concedida' : 'Credenciales Incorrectas' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      </div>
+    </div>
+  }
+
+  <!-- PESTAÑA 3: Bitácora de anulaciones autorizadas con PIN de Administrador -->
+  @if (pestana() === 'anulaciones') {
+    <div class="seccion-auditoria">
+      <p class="auditoria-desc">
+        Ítems, comandas y comprobantes anulados: motivo, monto, quién lo solicitó y qué Administrador lo autorizó con su PIN.
+      </p>
+
+      <div class="tabla-scroll">
+      <table class="tabla-usuarios">
+        <thead>
+          <tr>
+            <th>Fecha / Hora</th>
+            <th>Tipo</th>
+            <th>Comanda</th>
+            <th>Detalle</th>
+            <th>Monto</th>
+            <th>Motivo</th>
+            <th>Solicitó</th>
+            <th>Autorizó</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (an of anulaciones(); track an.id) {
+            <tr>
+              <td>{{ an.fechaHora | date:'medium' }}</td>
+              <td><span class="badge badge-secundario">{{ an.tipo }}</span></td>
+              <td>#{{ an.pedidoId }}</td>
+              <td>{{ an.tipo === 'ITEM' ? (an.cantidad + 'x ' + (an.producto?.nombre ?? '')) : an.tipo === 'VENTA' ? 'Comprobante ' + (an.comprobante ?? '') : 'Comanda completa' }}</td>
+              <td>S/ {{ an.montoAnulado.toFixed(2) }}</td>
+              <td>{{ an.motivo }}</td>
+              <td>{{ an.solicitadoPor?.username }}</td>
+              <td><strong>{{ an.autorizadoPor?.username }}</strong></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="8">No hay anulaciones registradas.</td></tr>
+          }
+        </tbody>
+      </table>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Panel lateral: nuevo empleado (la lista sigue visible) -->
+<app-panel-lateral [abierto]="modalCrear()" [titulo]="'Nuevo empleado'" [subtitulo]="'Accede con usuario y contraseña o con su PIN táctil'" ancho="440px" (cerrar)="modalCrear.set(false)">
+  @if (modalCrear()) {
+
+      <label for="uNombre">Nombre y Apellidos:</label>
+      <input id="uNombre" type="text" [ngModel]="nuevoUsuario().nombreCompleto" (ngModelChange)="nuevoUsuario.update(n => ({...n, nombreCompleto: $event}))" placeholder="Ej. Carlos Mendoza" />
+
+      <label for="uUser">Nombre de Usuario (Username):</label>
+      <input id="uUser" type="text" [ngModel]="nuevoUsuario().username" (ngModelChange)="nuevoUsuario.update(n => ({...n, username: $event}))" placeholder="Ej. cmendoza" />
+
+      <label for="uPass">Contraseña de Acceso:</label>
+      <input id="uPass" type="password" [ngModel]="nuevoUsuario().password" (ngModelChange)="nuevoUsuario.update(n => ({...n, password: $event}))" placeholder="••••••••" />
+
+      <label for="uPin">PIN Táctil de 4 Dígitos (Para login rápido):</label>
+      <input id="uPin" type="text" maxlength="4" [ngModel]="nuevoUsuario().pin" (ngModelChange)="nuevoUsuario.update(n => ({...n, pin: $event}))" placeholder="Ej. 5555" />
+
+      <label for="uRol">Rol en el Bar:</label>
+      <select id="uRol" [ngModel]="nuevoUsuario().rol" (ngModelChange)="nuevoUsuario.update(n => ({...n, rol: $event}))">
+        <option value="ROLE_MESERO">Mesero (Atención y Comandas)</option>
+        <option value="ROLE_BARTENDER">Bartender (Pantalla KDS)</option>
+        <option value="ROLE_CAJERO">Cajero (Punto de Venta y Arqueo)</option>
+        <option value="ROLE_ADMIN">Administrador (Control Total)</option>
+      </select>
+  }
+  <ng-container ngProjectAs="[pie]">
+    @if (modalCrear()) {
+        <button type="button" class="btn-secundario" (click)="modalCrear.set(false)" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="btn btn-exito" (click)="guardarUsuario()" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : 'Crear Empleado' }}
+        </button>
+    }
+  </ng-container>
+</app-panel-lateral>
+
+<!-- Panel lateral: editar empleado / cambiar PIN -->
+<app-panel-lateral [abierto]="usuarioEditando() !== null" [titulo]="'Editar: ' + (usuarioEditando()?.nombreCompleto ?? '')" [subtitulo]="'Usuario: ' + (usuarioEditando()?.username ?? '')" ancho="440px" (cerrar)="usuarioEditando.set(null)">
+  @if (usuarioEditando(); as u) {
+
+      <label for="edNombre">Nombre y Apellidos:</label>
+      <input id="edNombre" type="text" [ngModel]="editNombre()" (ngModelChange)="editNombre.set($event)" placeholder="Ej. Carlos Mendoza" />
+
+      <label for="edRol">Cambiar Rol:</label>
+      <select id="edRol" [ngModel]="editRol()" (ngModelChange)="editRol.set($event)">
+        <option value="ROLE_MESERO">Mesero</option>
+        <option value="ROLE_BARTENDER">Bartender</option>
+        <option value="ROLE_CAJERO">Cajero</option>
+        <option value="ROLE_ADMIN">Administrador</option>
+      </select>
+
+      <label for="edPass">Nueva Contraseña (opcional, dejar en blanco para mantener la actual):</label>
+      <input id="edPass" type="password" autocomplete="new-password" [ngModel]="editPassword()" (ngModelChange)="editPassword.set($event)" placeholder="Mínimo 6 caracteres" />
+
+      <label for="edPin">Asignar Nuevo PIN Táctil (4 dígitos):</label>
+      <input id="edPin" type="text" maxlength="4" [ngModel]="editPin()" (ngModelChange)="editPin.set($event)" placeholder="Dejar en blanco para mantener actual" />
+  }
+  <ng-container ngProjectAs="[pie]">
+    @if (usuarioEditando(); as u) {
+        <button type="button" class="btn-secundario" (click)="usuarioEditando.set(null)" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="btn" (click)="confirmarEdicion()" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : 'Guardar Cambios' }}
+        </button>
+    }
+  </ng-container>
+</app-panel-lateral>

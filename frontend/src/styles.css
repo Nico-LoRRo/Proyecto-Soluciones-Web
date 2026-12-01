@@ -1,0 +1,1288 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+/* ==========================================================================
+   HOJA DE ESTILOS MAESTRA — JARANABAR POS ("Warm Gastro-Editorial")
+   Lienzo cálido, tarjetas flotantes, acento coral gastronómico y carbón.
+   ========================================================================== */
+
+:root {
+  /* Tipografía */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif, 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji';
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  /* Marca y acentos (Carbón editorial + Coral gastronómico) */
+  --color-ink: #18181b;
+  --color-ink-hover: #27272a;
+  --color-primario: #e0482d;
+  --color-primario-hover: #c5371e;
+  --color-primario-suave: #fff2ef;
+  --color-primario-borde: #ffd5cc;
+
+  /* Semáforo operativo armónico */
+  --color-exito: #059669;
+  --color-exito-hover: #047857;
+  --color-exito-suave: #ecfdf5;
+
+  --color-aviso: #d97706;
+  --color-aviso-hover: #b45309;
+  --color-aviso-suave: #fffbeb;
+
+  --color-peligro: #e11d48;
+  --color-peligro-hover: #be123c;
+  --color-peligro-suave: #fff1f2;
+
+  /* Lienzo cálido y superficies */
+  --bg-app: #faf8f5;
+  --bg-superficie: #ffffff;
+  --bg-destacado: #f4f2ee;
+  --color-borde: #e4e0d8;
+  --color-borde-suave: #efece6;
+
+  /* Textos */
+  --texto-principal: #18181b;
+  --texto-secundario: #57534e;
+  --texto-atenuado: #857d74;
+  --texto-blanco: #ffffff;
+
+  /* Formas orgánicas y sombras difusas */
+  --radio-sm: 10px;
+  --radio-md: 16px;
+  --radio-lg: 22px;
+  --radio-full: 9999px;
+  --sombra-sm: 0 1px 2px rgba(24, 24, 27, 0.04), 0 4px 12px -2px rgba(24, 24, 27, 0.03);
+  --sombra-md: 0 4px 12px -2px rgba(24, 24, 27, 0.06), 0 12px 28px -6px rgba(24, 24, 27, 0.05);
+  --sombra-lg: 0 18px 40px -10px rgba(24, 24, 27, 0.12), 0 4px 12px -2px rgba(24, 24, 27, 0.05);
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Tokens de tema (modo claro); el modo oscuro los redefine en :root[data-theme="dark"] */
+  color-scheme: light;
+  --texto-sobre-ink: #ffffff;
+  --bg-sutil: #faf9f7;
+  --bg-hover: #ebe8e2;
+  --bg-hover-fila: #fffaf8;
+  --bg-hero-fin: #fff7f4;
+  --glass: rgba(255, 255, 255, 0.88);
+  --tinte: rgba(24, 24, 27, 0.045);
+  --tinte-sobre-ink: rgba(255, 255, 255, 0.16);
+  --linea-cristal: rgba(24, 24, 27, 0.07);
+  --bg-deshabilitado: #e7e5e4;
+  --texto-deshabilitado: #a8a29e;
+  --kds-cabecera: #1c1917;
+  --color-primario-texto: #c5371e;
+  --color-exito-texto: #047857;
+  --color-exito-borde: #a7f3d0;
+  --color-aviso-texto: #b45309;
+  --color-aviso-borde: #fde68a;
+  --color-peligro-texto: #be123c;
+  --color-peligro-borde: #fecdd3;
+  --color-info: #0284c7;
+  --color-info-texto: #0369a1;
+  --color-info-suave: #f0f9ff;
+  --color-violeta: #7c3aed;
+  --color-violeta-texto: #6d28d9;
+  --color-violeta-suave: #f5f3ff;
+
+  /* Layout: ancho del menú lateral y alto de la barra superior de celular */
+  --ancho-sidebar: 15.5rem;
+  --alto-appbar: 0px;
+}
+
+/* ==========================================================================
+   MODO OSCURO (cálido): mismos tokens, otros valores. Se activa con <html data-theme="dark">
+   ========================================================================== */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-ink: #f5f3ef;
+  --color-ink-hover: #e7e5e4;
+  --texto-sobre-ink: #18181b;
+  /* Colores sólidos de botones: mismos tonos que el modo claro para que el texto blanco se lea bien */
+  --color-primario: #e0482d;
+  --color-primario-hover: #c5371e;
+  --color-primario-suave: rgba(240, 96, 63, 0.14);
+  --color-primario-borde: rgba(240, 96, 63, 0.38);
+  --color-primario-texto: #fdba74;
+
+  --color-exito: #059669;
+  --color-exito-hover: #047857;
+  --color-exito-suave: rgba(16, 185, 129, 0.14);
+  --color-exito-borde: rgba(16, 185, 129, 0.36);
+  --color-exito-texto: #6ee7b7;
+
+  --color-aviso: #d97706;
+  --color-aviso-hover: #b45309;
+  --color-aviso-suave: rgba(245, 158, 11, 0.14);
+  --color-aviso-borde: rgba(245, 158, 11, 0.36);
+  --color-aviso-texto: #fcd34d;
+
+  --color-peligro: #e11d48;
+  --color-peligro-hover: #be123c;
+  --color-peligro-suave: rgba(244, 63, 94, 0.14);
+  --color-peligro-borde: rgba(244, 63, 94, 0.38);
+  --color-peligro-texto: #fda4af;
+
+  --color-info: #38bdf8;
+  --color-info-texto: #7dd3fc;
+  --color-info-suave: rgba(56, 189, 248, 0.14);
+  --color-violeta: #a78bfa;
+  --color-violeta-texto: #c4b5fd;
+  --color-violeta-suave: rgba(139, 92, 246, 0.16);
+
+  --bg-app: #121110;
+  --bg-superficie: #1c1a18;
+  --bg-destacado: #282522;
+  --bg-sutil: #201e1b;
+  --bg-hover: #322e2a;
+  --bg-hover-fila: rgba(255, 255, 255, 0.03);
+  --bg-hero-fin: #2a1f1b;
+  --color-borde: #3d3935;
+  --color-borde-suave: #2f2b28;
+
+  --texto-principal: #f5f3ef;
+  --texto-secundario: #bdb6ad;
+  --texto-atenuado: #7f7870;
+
+  --glass: rgba(28, 26, 24, 0.88);
+  --tinte: rgba(255, 255, 255, 0.06);
+  --tinte-sobre-ink: rgba(0, 0, 0, 0.08);
+  --linea-cristal: rgba(255, 255, 255, 0.07);
+  --bg-deshabilitado: #2f2b28;
+  --texto-deshabilitado: #6f6962;
+  --kds-cabecera: #0c0a09;
+
+  --sombra-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 12px -2px rgba(0, 0, 0, 0.25);
+  --sombra-md: 0 4px 12px -2px rgba(0, 0, 0, 0.4), 0 12px 28px -6px rgba(0, 0, 0, 0.35);
+  --sombra-lg: 0 18px 40px -10px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
+}
+
+/* Transición suave al cambiar de tema (sin afectar animaciones de entrada) */
+html.cambiando-tema *,
+html.cambiando-tema *::before,
+html.cambiando-tema *::after {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease !important;
+}
+
+/* Reset y caja */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--texto-principal);
+  background-color: var(--bg-app);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Contenido libre sobre el lienzo cálido (sin caja dentro de caja) */
+main {
+  padding: 1.5rem 2rem 2.5rem;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+/* Con menú lateral: el contenido queda a su derecha y se centra hasta 90rem */
+main.con-sidebar {
+  margin-left: var(--ancho-sidebar);
+  padding-top: calc(var(--alto-appbar) + 1.5rem);
+  padding-inline: max(2rem, calc((100vw - var(--ancho-sidebar) - 90rem) / 2));
+}
+
+/* En /login la pantalla es completa: sin márgenes */
+main.main-pantalla-completa {
+  padding: 0;
+}
+
+/* Títulos editoriales */
+h1, h2, h3, h4 {
+  color: var(--texto-principal);
+  margin-top: 0;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+h2 {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-bottom: 1.25rem;
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+/* Números alineados como en un POS comercial */
+td, .reloj-hora, .badge {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   MENÚ LATERAL — CRISTAL CÁLIDO
+   PC/laptop (≥1200px): menú completo · Tablet (768–1199px): solo íconos
+   Celular (<768px): barra superior + cajón deslizable
+   ========================================================================== */
+.barra {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 200;
+  width: var(--ancho-sidebar);
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.25rem 0.85rem 1rem;
+  background: var(--glass);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border-right: 1px solid var(--linea-cristal);
+  box-shadow: 4px 0 24px -12px rgba(24, 24, 27, 0.08);
+  color: var(--texto-principal);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.barra-logo {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-decoration: none;
+  color: var(--texto-principal);
+}
+
+/* Isotipo de JaranaBar (public/logo.svg): copa de cóctel sobre squircle coral-ámbar */
+.logo-badge {
+  display: block;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.65rem;
+  box-shadow: 0 6px 16px -4px rgba(225, 29, 72, 0.4);
+}
+
+.logo-texto {
+  display: flex;
+  flex-direction: column;
+}
+
+.logo-texto strong {
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--texto-principal);
+  letter-spacing: -0.03em;
+}
+
+.nav-links {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+}
+
+.barra a {
+  color: var(--texto-secundario);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 0.55rem 0.75rem 0.55rem 0.55rem;
+  border-radius: 12px;
+  transition: background 0.2s var(--ease-out-expo), color 0.2s, box-shadow 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  white-space: nowrap;
+}
+
+/* Cada emoji del menú vive en una mini-burbuja suave */
+.nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 9px;
+  background: var(--tinte);
+  font-size: 1rem;
+  line-height: 1;
+  transition: transform 0.2s var(--ease-out-expo), background 0.2s;
+}
+
+.barra a:hover {
+  color: var(--texto-principal);
+  background: var(--bg-destacado);
+  transform: none;
+}
+
+.barra a:hover .nav-icon {
+  transform: scale(1.1);
+}
+
+/* Enlace activo: cápsula carbón */
+.barra a.activo {
+  color: var(--texto-sobre-ink);
+  background: var(--color-ink);
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.18);
+  font-weight: 700;
+}
+
+.barra a.activo .nav-icon {
+  background: var(--tinte-sobre-ink);
+}
+
+/* El logo es solo marca (no navega a ningún lado) */
+.barra .barra-logo {
+  padding: 0 0.35rem;
+  cursor: default;
+  user-select: none;
+}
+
+.barra a:focus-visible,
+.btn-menu:focus-visible {
+  outline: 2px solid var(--color-primario);
+  outline-offset: 2px;
+}
+
+/* Pie del menú: reloj, usuario y salir */
+.barra-derecha {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+}
+
+.reloj-chip {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background: var(--bg-destacado);
+  padding: 0.4rem 1rem;
+  border-radius: var(--radio-full);
+  border: 1px solid var(--color-borde-suave);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--texto-secundario);
+  white-space: nowrap;
+}
+
+.reloj-icono {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+}
+
+.barra .usuario-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: var(--bg-destacado);
+  padding: 0.45rem;
+  border-radius: 14px;
+  border: 1px solid var(--color-borde-suave);
+}
+
+.usuario-avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--bg-superficie);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--sombra-sm);
+  font-size: 1rem;
+  line-height: 1;
+  flex: none;
+}
+
+.usuario-datos {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.usuario-nombre {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--texto-principal);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usuario-rol-tag {
+  font-size: 0.7rem;
+  color: var(--texto-secundario);
+  font-weight: 600;
+}
+
+.btn-salir {
+  flex: none;
+  background: var(--color-peligro-suave) !important;
+  color: var(--color-peligro-texto) !important;
+  font-weight: 700 !important;
+  padding: 0.4rem 0.7rem !important;
+  font-size: 0.78rem !important;
+  border-radius: var(--radio-full) !important;
+  border: none !important;
+  box-shadow: none !important;
+  gap: 0.3rem !important;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s var(--ease-out-expo), color 0.2s;
+}
+
+.btn-salir:hover {
+  background: var(--color-peligro) !important;
+  color: #ffffff !important;
+  transform: none !important;
+}
+
+.btn-ingresar-nav {
+  justify-content: center;
+  background: var(--color-ink) !important;
+  color: var(--texto-sobre-ink) !important;
+  font-weight: 700 !important;
+  padding: 0.6rem 1rem !important;
+  box-shadow: var(--sombra-md) !important;
+}
+
+.btn-ingresar-nav:hover {
+  background: var(--color-ink-hover) !important;
+  color: var(--texto-sobre-ink) !important;
+}
+
+/* Barra superior y fondo del cajón: solo existen en celular */
+.appbar-movil,
+.sidebar-fondo {
+  display: none;
+}
+
+.appbar-logo {
+  cursor: default;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--texto-principal);
+  text-decoration: none;
+  font-size: 1.15rem;
+  letter-spacing: -0.03em;
+}
+
+.appbar-logo img {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.55rem;
+}
+
+.btn-menu {
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
+  border-radius: 12px;
+  background: var(--bg-destacado);
+  color: var(--texto-principal);
+  font-size: 1.3rem;
+  box-shadow: none;
+}
+
+.btn-menu:hover:not(:disabled) {
+  background: var(--color-ink);
+  color: var(--texto-sobre-ink);
+  box-shadow: none;
+  transform: none;
+}
+
+.appbar-avatar {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-destacado);
+  border: 1px solid var(--color-borde-suave);
+}
+
+/* Botón de modo claro / oscuro */
+.btn-tema {
+  justify-content: flex-start;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem 0.5rem 0.55rem;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--texto-secundario);
+  font-size: 0.92rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.btn-tema:hover:not(:disabled) {
+  background: var(--bg-destacado);
+  color: var(--texto-principal);
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-tema-movil {
+  margin-left: auto;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg-destacado);
+  font-size: 1.05rem;
+  box-shadow: none;
+}
+
+.btn-tema-movil:hover:not(:disabled) {
+  background: var(--bg-hover);
+  box-shadow: none;
+  transform: none;
+}
+
+body.menu-abierto {
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   BOTONES
+   ========================================================================== */
+button, .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.62rem 1.2rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-primario);
+  color: var(--texto-blanco);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s var(--ease-out-expo), color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s var(--ease-out-expo);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 4px 10px -4px rgba(224, 72, 45, 0.35);
+}
+button:hover:not(:disabled), .btn:hover {
+  background: var(--color-primario-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--sombra-md);
+}
+button:active:not(:disabled), .btn:active {
+  transform: scale(0.98);
+}
+button:focus-visible, .btn:focus-visible {
+  outline: 3px solid rgba(224, 72, 45, 0.35);
+  outline-offset: 2px;
+}
+button:disabled {
+  background: var(--bg-deshabilitado);
+  color: var(--texto-deshabilitado);
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Variantes */
+.btn-exito {
+  background: var(--color-exito);
+  box-shadow: 0 4px 10px -4px rgba(5, 150, 105, 0.4);
+}
+.btn-exito:hover:not(:disabled) {
+  background: var(--color-exito-hover);
+}
+
+.btn-peligro {
+  background: var(--color-peligro);
+  box-shadow: 0 4px 10px -4px rgba(225, 29, 72, 0.4);
+}
+.btn-peligro:hover:not(:disabled) {
+  background: var(--color-peligro-hover);
+}
+
+.btn-aviso {
+  background: var(--color-aviso);
+  box-shadow: 0 4px 10px -4px rgba(217, 119, 6, 0.4);
+}
+.btn-aviso:hover:not(:disabled) {
+  background: var(--color-aviso-hover);
+}
+
+.btn-secundario {
+  background: var(--bg-superficie);
+  color: var(--texto-principal);
+  border: 1px solid var(--color-borde);
+  box-shadow: var(--sombra-sm);
+}
+.btn-secundario:hover:not(:disabled) {
+  background: var(--bg-destacado);
+  color: var(--texto-principal);
+}
+
+/* ==========================================================================
+   FORMULARIOS
+   ========================================================================== */
+label {
+  display: block;
+  margin: 1rem 0 0.35rem;
+  font-weight: 600;
+  color: var(--texto-secundario);
+  font-size: 0.88rem;
+}
+input, select, textarea {
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  background: var(--bg-superficie);
+  font: inherit;
+  color: var(--texto-principal);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+input::placeholder, textarea::placeholder {
+  color: var(--texto-atenuado);
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--color-primario);
+  background: var(--bg-superficie);
+  box-shadow: 0 0 0 4px rgba(224, 72, 45, 0.12);
+}
+input[type="checkbox"], input[type="radio"] {
+  width: auto;
+  accent-color: var(--color-primario);
+}
+
+/* ==========================================================================
+   TABLAS TIPO REVISTA
+   ========================================================================== */
+table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-top: 1rem;
+  border-radius: var(--radio-md);
+  overflow: hidden;
+  background: var(--bg-superficie);
+  border: 1px solid var(--color-borde-suave);
+  box-shadow: var(--sombra-sm);
+}
+th {
+  padding: 0.8rem 1rem;
+  text-align: left;
+  background: var(--bg-sutil);
+  color: var(--texto-secundario);
+  font-size: 0.73rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  border-bottom: 1px solid var(--color-borde);
+}
+td {
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid var(--color-borde-suave);
+  color: var(--texto-principal);
+}
+tbody tr:last-child td {
+  border-bottom: none;
+}
+tbody tr {
+  transition: background 0.15s;
+}
+tbody tr:hover {
+  background: var(--bg-hover-fila);
+}
+
+/* ==========================================================================
+   BADGES
+   ========================================================================== */
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: var(--radio-full);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.badge-libre {
+  background: var(--color-exito-suave);
+  color: var(--color-exito-texto);
+  border: 1px solid rgba(5, 150, 105, 0.18);
+}
+.badge-ocupada {
+  background: var(--color-peligro-suave);
+  color: var(--color-peligro-texto);
+  border: 1px solid rgba(225, 29, 72, 0.16);
+}
+.badge-cuenta {
+  background: var(--color-aviso-suave);
+  color: var(--color-aviso-texto);
+  border: 1px solid rgba(217, 119, 6, 0.2);
+}
+.badge-alerta {
+  background: var(--color-peligro);
+  color: var(--texto-blanco);
+  animation: pulso 2s infinite;
+}
+
+@keyframes pulso {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+/* ==========================================================================
+   TOAST FLOTANTE (cristal blanco + ícono en círculo pastel)
+   ========================================================================== */
+.toast-flotante {
+  position: fixed;
+  top: calc(var(--alto-appbar) + 1rem);
+  right: 1.25rem;
+  z-index: 1100;
+  min-width: 280px;
+  max-width: 420px;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.8rem 0.85rem;
+  border-radius: 16px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--color-borde-suave);
+  box-shadow: var(--sombra-lg);
+  color: var(--texto-principal);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.4;
+  animation: toastEntrada 0.25s var(--ease-out-expo);
+}
+
+.toast-icono {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.toast-texto {
+  flex: 1;
+  min-width: 0;
+  padding-top: 0.2rem;
+  overflow-wrap: anywhere;
+}
+
+.toast-flotante button {
+  background: transparent;
+  color: var(--texto-atenuado);
+  padding: 0 0.25rem;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  box-shadow: none;
+}
+
+.toast-flotante button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--texto-principal);
+  transform: none;
+  box-shadow: none;
+}
+
+.toast-exito .toast-icono {
+  background: var(--color-exito-suave);
+  color: var(--color-exito);
+}
+
+.toast-error .toast-icono {
+  background: var(--color-peligro-suave);
+  color: var(--color-peligro);
+}
+
+.toast-aviso .toast-icono {
+  background: var(--color-aviso-suave);
+  color: var(--color-aviso);
+}
+
+@keyframes toastEntrada {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Mensajes de error */
+.error {
+  color: var(--color-peligro);
+  font-size: 0.85rem;
+  margin-top: 0.35rem;
+}
+p.error {
+  padding: 0.75rem 1rem;
+  background: var(--color-peligro-suave);
+  border: 1px solid var(--color-peligro-borde);
+  border-radius: 12px;
+  color: var(--color-peligro-texto);
+  font-weight: 500;
+}
+
+/* ==========================================================================
+   PIEZAS COMPARTIDAS POR LAS PÁGINAS (consolidadas aquí para aligerar los .css)
+   ========================================================================== */
+/* Contenedores de pastillas: modo POS (Caja), estación y filtros (Barra), filtros (Mesas) */
+.selector-modo-pos, .selector-estacion, .filtros-kds, .filtros-barra {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.35rem;
+  background: var(--bg-superficie);
+  border: 1px solid var(--color-borde-suave);
+  border-radius: var(--radio-full);
+  box-shadow: var(--sombra-sm);
+}
+
+.modo-pos-btn, .estacion-btn, .filtro-btn {
+  background: transparent;
+  color: var(--texto-secundario);
+  border-radius: var(--radio-full);
+  padding: 0.45rem 1rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+/* Pestañas, filtros y chips: hover suave y activo en cápsula carbón */
+/* (Las pestañas de Inventario y Personal llevan su hover/activo en su propio .css:
+   con el atributo de encapsulación empatan en especificidad y ganaría la regla del componente) */
+.modo-pos-btn, .estacion-btn, .filtro-btn, .chip-cat, .chip-mostrador {
+  box-shadow: none;
+}
+
+.modo-pos-btn:hover:not(:disabled), .estacion-btn:hover:not(:disabled),
+.filtro-btn:hover:not(:disabled), .chip-cat:hover:not(:disabled),
+.chip-mostrador:hover:not(:disabled) {
+  background: var(--bg-destacado);
+  color: var(--texto-principal);
+  box-shadow: none;
+  transform: none;
+}
+
+.modo-pos-btn.activo:not(:disabled), .estacion-btn.activo:not(:disabled),
+.filtro-btn.activo:not(:disabled), .chip-cat.activo:not(:disabled),
+.chip-mostrador.activo:not(:disabled) {
+  background: var(--color-ink);
+  color: var(--texto-sobre-ink);
+  border-color: var(--color-ink);
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.15);
+  transform: none;
+}
+
+/* Estado de preparación de cada ítem (Mesas, Pedidos y Caja) */
+.estado-item {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.12rem 0.55rem;
+  border-radius: var(--radio-full);
+  white-space: nowrap;
+  background: var(--bg-superficie);
+  color: var(--texto-secundario);
+  border: 1px solid var(--color-borde);
+}
+
+.estado-item-en_preparacion {
+  background: var(--color-aviso-suave);
+  color: var(--color-aviso-texto);
+  border-color: var(--color-aviso-borde);
+}
+
+.estado-item-listo {
+  background: var(--color-exito);
+  color: var(--texto-blanco);
+  border-color: var(--color-exito);
+}
+
+.estado-item-entregado {
+  background: var(--color-exito-suave);
+  color: var(--color-exito-texto);
+  border-color: var(--color-exito-borde);
+}
+
+/* Indicador de sincronización en vivo (Mesas, Barra y Caja) */
+.pulso-en-vivo {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-exito);
+  font-variant-numeric: tabular-nums;
+  animation: pulso 2s infinite;
+}
+
+/* Botones circulares de cantidad (Pedidos y Caja) */
+.btn-qty, .btn-qty-m, .btn-quitar-m {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bg-superficie);
+  color: var(--texto-principal);
+  border: 1px solid var(--color-borde-suave);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.btn-qty:hover:not(:disabled), .btn-qty-m:hover:not(:disabled) {
+  background: var(--color-ink);
+  color: var(--texto-sobre-ink);
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-quitar-m { color: var(--color-peligro); }
+
+.btn-quitar-m:hover:not(:disabled) {
+  background: var(--color-peligro-suave);
+  color: var(--color-peligro);
+  box-shadow: none;
+  transform: none;
+}
+
+/* Botón extra pequeño de las tablas (Inventario y Personal) */
+.btn-xs {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+  min-width: 72px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+
+/* Acción neutra de fila (Editar): coral suave, para no confundirse con la destructiva */
+.btn-xs:not(.btn-peligro):not(.btn-exito):not(.btn-aviso):not(.btn-secundario) {
+  background: var(--color-primario-suave);
+  color: var(--color-primario-texto);
+  box-shadow: none;
+}
+
+.btn-xs:not(.btn-peligro):not(.btn-exito):not(.btn-aviso):not(.btn-secundario):hover:not(:disabled) {
+  background: var(--color-primario);
+  color: #ffffff;
+}
+
+/* Tablas anchas: scroll horizontal seguro sin romper el ancho de <main> */
+.tabla-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tabla-scroll > table {
+  min-width: 640px;
+}
+
+/* ==========================================================================
+   MODALES GLOBALES
+   ========================================================================== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(24, 24, 27, 0.42);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  overflow-y: auto;
+  animation: fadeIn 0.18s ease-out;
+}
+
+.modal-contenido {
+  background: var(--bg-superficie);
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 22px;
+  padding: 1.6rem 1.75rem;
+  box-shadow: 0 24px 60px -12px rgba(24, 24, 27, 0.25);
+  border: 1px solid var(--color-borde-suave);
+  animation: slideUp 0.28s var(--ease-out-expo);
+}
+
+.modal-contenido h3 {
+  margin-top: 0;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.modal-contenido.modal-ancho {
+  max-width: 680px;
+}
+
+.modal-contenido.comprobante-modal {
+  max-width: 380px;
+}
+
+.modal-botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-borde-suave);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ==========================================================================
+   RESPONSIVE: celular, tablet, laptop, PC y TV
+   ========================================================================== */
+/* Tablet y laptops pequeñas (768–1199px): menú de solo íconos (el nombre aparece al pasar el mouse) */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  :root {
+    --ancho-sidebar: 4.75rem;
+  }
+  .barra {
+    align-items: center;
+    padding-inline: 0.6rem;
+  }
+  .logo-texto,
+  .nav-texto,
+  .reloj-chip,
+  .usuario-datos,
+  .salir-texto {
+    display: none;
+  }
+  .barra .barra-logo {
+    padding: 0;
+  }
+  .nav-links,
+  .barra-derecha {
+    align-items: center;
+  }
+  .barra .nav-links a,
+  .btn-ingresar-nav,
+  .btn-tema {
+    width: 3.1rem;
+    height: 3.1rem;
+    padding: 0 !important;
+    justify-content: center;
+  }
+  .barra .usuario-chip {
+    flex-direction: column;
+    padding: 0.4rem;
+  }
+  .btn-salir {
+    padding: 0.4rem 0.55rem !important;
+  }
+}
+
+/* Celular (<768px): barra superior fija + menú como cajón deslizable */
+@media (max-width: 767.98px) {
+  :root {
+    --ancho-sidebar: 0px;
+    --alto-appbar: 3.5rem;
+  }
+  .appbar-movil {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 150;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: var(--alto-appbar);
+    padding: 0 1rem;
+    background: var(--glass);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border-bottom: 1px solid var(--linea-cristal);
+  }
+  .barra {
+    width: min(18rem, 86vw);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.28s var(--ease-out-expo), visibility 0s linear 0.28s;
+  }
+  .barra.abierta {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.28s var(--ease-out-expo), visibility 0s;
+    box-shadow: 12px 0 40px -12px rgba(24, 24, 27, 0.35);
+  }
+  .sidebar-fondo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 190;
+    background: rgba(24, 24, 27, 0.4);
+    animation: fadeIn 0.18s ease-out;
+  }
+  main.con-sidebar {
+    padding: calc(var(--alto-appbar) + 1rem) 1rem 2rem;
+  }
+  h2 {
+    font-size: 1.35rem;
+  }
+}
+
+/* Celulares pequeños */
+@media (max-width: 420px) {
+  main.con-sidebar {
+    padding-inline: 0.75rem;
+  }
+  .toast-flotante {
+    left: 0.5rem;
+    right: 0.5rem;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .toast-flotante {
+    left: 0.75rem;
+    right: 0.75rem;
+    max-width: none;
+    min-width: 0;
+  }
+}
+
+/* Pantallas grandes, monitores 2K/4K y TV: todo escala con el tamaño base (las medidas están en rem) */
+@media (min-width: 1920px) {
+  html { font-size: 17px; }
+}
+
+@media (min-width: 2560px) {
+  html { font-size: 20px; }
+}
+
+@media (min-width: 3200px) {
+  html { font-size: 26px; }
+}
+
+/* Movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .modal-contenido, .toast-flotante, .pulso-en-vivo, .sidebar-fondo {
+    animation: none;
+  }
+  .barra {
+    transition: none;
+  }
+}
+
+/* Comprobante térmico (modal de Caja): boleta, factura o ticket */
+.ticket-impresion {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  background: #fff;
+  padding: 0.5rem;
+  color: #000;
+}
+
+.ticket-top { text-align: center; }
+.ticket-top h4 { margin: 0; font-size: 1.2rem; color: inherit; }
+.ticket-top p { margin: 0.15rem 0; }
+/* El ticket es "papel" blanco con tinta negra en ambos temas */
+.ticket-tabla { margin: 0.5rem 0; border: none; border-radius: 0; box-shadow: none; background: transparent; }
+.ticket-tabla tr:hover { background: transparent; }
+.ticket-tabla td { padding: 0.2rem 0; border: none; color: inherit; }
+.ticket-row { display: flex; justify-content: space-between; margin: 0.2rem 0; }
+.ticket-monto { text-align: right; white-space: nowrap; }
+.ticket-row-total { font-size: 1.12rem; font-weight: 800; }
+.ticket-gracias { text-align: center; margin: 0.5rem 0 0; font-weight: 700; }
+
+.ticket-cliente p { margin: 0.1rem 0; }
+.ticket-anulado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0.5rem 0;
+  padding: 0.5rem;
+  border: 2px dashed #e11d48;
+  color: #e11d48;
+  text-align: center;
+}
+
+/* Impresión limpia de comprobante térmico POS: solo el ticket, venga del modal de cobro
+   o del panel lateral de Comprobantes (oculta navegación, listas, botones y datos extra) */
+@media print {
+  nav.barra,
+  .appbar-movil,
+  .sidebar-fondo,
+  .toast-flotante,
+  .caja-subnav,
+  .caja-contenedor,
+  .comprobantes-contenedor,
+  .modal-botones,
+  .panel-fondo,
+  .panel-cabecera,
+  .panel-pie,
+  .no-imprimir {
+    display: none !important;
+  }
+
+  main,
+  main.con-sidebar {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .modal-overlay,
+  .panel-lateral {
+    position: static !important;
+    width: auto !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    animation: none !important;
+  }
+
+  .panel-cuerpo {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .modal-contenido.comprobante-modal {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    max-width: 300px !important;
+    animation: none !important;
+  }
+
+  .ticket-impresion {
+    max-width: 300px;
+    margin: 0 auto;
+    background: #fff !important;
+    color: #000 !important;
+  }
+}

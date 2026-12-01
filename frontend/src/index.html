@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>JaranaBar</title>
+  <meta name="description" content="JaranaBar: gestión de salón, barra y caja">
+  <meta name="theme-color" content="#E0482D">
+  <script>
+    // Tema guardado (o el del sistema) antes del primer pintado: evita el destello claro en modo oscuro
+    try {
+      var t = localStorage.getItem('tema');
+      if (t !== 'claro' && t !== 'oscuro') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro';
+      document.documentElement.dataset.theme = t === 'oscuro' ? 'dark' : 'light';
+      if (t === 'oscuro') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#121110');
+    } catch (e) {}
+  </script>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>

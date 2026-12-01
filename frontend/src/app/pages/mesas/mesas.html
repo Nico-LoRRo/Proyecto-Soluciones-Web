@@ -1,0 +1,295 @@
+<div class="mesas-contenedor">
+  <!-- Cabecera del Salón -->
+  <div class="salon-cabecera">
+    <div>
+      <h2>Salón de Mesas</h2>
+      <p class="salon-subtitulo">
+        {{ ocupadas() }} {{ ocupadas() === 1 ? 'ocupada' : 'ocupadas' }}
+        @if (pidiendoCuenta() > 0) { · {{ pidiendoCuenta() }} pidiendo cuenta }
+        · {{ libres() }} {{ libres() === 1 ? 'libre' : 'libres' }}
+      </p>
+    </div>
+
+    <div class="salon-acciones">
+      <span class="pulso-en-vivo" title="El salón se sincroniza solo cada 8 segundos">● En Vivo (8s)</span>
+      <button type="button" class="btn-secundario" (click)="cargarMesas()" [disabled]="cargando()">
+        🔄 Refrescar
+      </button>
+      @if (auth.esAdmin()) {
+        <button type="button" class="btn" (click)="abrirModalCrear()">
+          + Nueva Mesa
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Resumen de Métricas del Salón -->
+  <div class="metricas-grid">
+    <div class="tarjeta-metrica">
+      <span class="metrica-numero">{{ totalMesas() }}</span>
+      <span class="metrica-etiqueta">Total Mesas</span>
+    </div>
+    <div class="tarjeta-metrica metrica-libres">
+      <span class="metrica-numero">{{ libres() }}</span>
+      <span class="metrica-etiqueta">Libres (Verde)</span>
+    </div>
+    <div class="tarjeta-metrica metrica-ocupadas">
+      <span class="metrica-numero">{{ ocupadas() }}</span>
+      <span class="metrica-etiqueta">Ocupadas (Rojo)</span>
+    </div>
+    <div class="tarjeta-metrica metrica-cuenta">
+      <span class="metrica-numero">{{ pidiendoCuenta() }}</span>
+      <span class="metrica-etiqueta">Pidiendo Cuenta (Ámbar)</span>
+    </div>
+  </div>
+
+  <!-- Filtro por Estado -->
+  <div class="filtros-barra">
+    <span class="filtro-texto">Filtrar por:</span>
+    <button
+      type="button"
+      class="filtro-btn"
+      [class.activo]="filtro() === 'TODAS'"
+      (click)="filtro.set('TODAS')">
+      Todas ({{ totalMesas() }})
+    </button>
+    <button
+      type="button"
+      class="filtro-btn"
+      [class.activo]="filtro() === 'LIBRE'"
+      (click)="filtro.set('LIBRE')">
+      Libres ({{ libres() }})
+    </button>
+    <button
+      type="button"
+      class="filtro-btn"
+      [class.activo]="filtro() === 'OCUPADA'"
+      (click)="filtro.set('OCUPADA')">
+      Ocupadas ({{ ocupadas() }})
+    </button>
+    <button
+      type="button"
+      class="filtro-btn"
+      [class.activo]="filtro() === 'PIDIENDO_CUENTA'"
+      (click)="filtro.set('PIDIENDO_CUENTA')">
+      Pidiendo Cuenta ({{ pidiendoCuenta() }})
+    </button>
+    <button
+      type="button"
+      class="filtro-btn"
+      [class.activo]="filtro() === 'LISTOS'"
+      (click)="filtro.set('LISTOS')">
+      🍸 Con listos ({{ mesasConListos() }})
+    </button>
+  </div>
+
+  <!-- Cuadrícula de Mesas -->
+  @if (cargando()) {
+    <p class="cargando-texto">Sincronizando estado del salón...</p>
+  } @else if (mesasFiltradas().length === 0) {
+    <div class="sin-mesas">
+      <p>No se encontraron mesas con el filtro seleccionado.</p>
+    </div>
+  } @else {
+    <div class="cuadricula-mesas">
+      @for (m of mesasFiltradas(); track m.id) {
+        <div class="tarjeta-mesa" [ngClass]="'estado-' + m.estado.toLowerCase()"
+             [class.tarjeta-clicable]="m.estado !== 'LIBRE'"
+             (click)="m.estado !== 'LIBRE' && abrirDetalle(m)">
+          <div class="mesa-cabecera">
+            <div class="mesa-titulo-zona">
+              <span class="mesa-icono-zona">{{ obtenerIconoZona(m.numeroMesa) }}</span>
+              <div>
+                <span class="mesa-numero">{{ m.numeroMesa }}</span>
+                <span class="mesa-zona-sub">{{ obtenerZona(m.numeroMesa) }}</span>
+              </div>
+            </div>
+            <span class="badge" [ngClass]="{
+              'badge-libre': m.estado === 'LIBRE',
+              'badge-ocupada': m.estado === 'OCUPADA',
+              'badge-cuenta': m.estado === 'PIDIENDO_CUENTA'
+            }">
+              {{ m.estado === 'PIDIENDO_CUENTA' ? '🔔 CUENTA' : (m.estado === 'LIBRE' ? '● LIBRE' : '🔒 OCUPADA') }}
+            </span>
+          </div>
+
+          <div class="mesa-info">
+            @if (pedidoDe(m); as p) {
+              <span class="mesa-total">S/ {{ p.totalAcumulado.toFixed(2) }}</span>
+              <span class="mesa-items">{{ itemsDeMesa(m) }} ítem(s) · 👥 {{ p.numeroComensales }}</span>
+            } @else if (m.estado !== 'LIBRE') {
+              <span class="mesa-items">Abierta sin pedido · 👥 máx. {{ m.capacidad }}</span>
+            } @else {
+              <span class="mesa-capacidad">👥 <strong>{{ m.capacidad }}</strong> comensales máx.</span>
+            }
+          </div>
+
+          @if (listosDeMesa(m) > 0) {
+            <button type="button" class="badge-listos" (click)="$event.stopPropagation(); abrirDetalle(m)"
+                    title="Ver y entregar lo que está listo">
+              {{ textoListos(m) }}
+            </button>
+          }
+
+          <!-- Acciones rápidas (el resto vive en el panel de detalle) -->
+          <div class="mesa-botones" (click)="$event.stopPropagation()">
+            @if (m.estado === 'LIBRE') {
+              <button type="button" class="btn btn-exito btn-sm btn-principal" (click)="irAComanda(m)">
+                📝 Tomar Pedido
+              </button>
+              <button type="button" class="btn-link-discreto" (click)="abrirMesa(m)">
+                Abrir sin pedido
+              </button>
+              @if (auth.esAdmin()) {
+                <button type="button" class="btn-eliminar-icono" title="Eliminar mesa" (click)="eliminarMesa(m)">
+                  🗑
+                </button>
+              }
+            } @else {
+              <button type="button" class="btn btn-sm" (click)="abrirDetalle(m)">
+                👁 Ver Cuenta
+              </button>
+              <button type="button" class="btn btn-secundario btn-sm" (click)="irAComanda(m)">
+                ➕ Ronda
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- Modal Nueva Mesa (Solo Admin) -->
+@if (modalCrear()) {
+  <div class="modal-overlay" (click)="modalCrear.set(false)">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <h3>+ Agregar Nueva Mesa al Salón</h3>
+
+      <label for="numMesa">Identificador de la Mesa</label>
+      <input id="numMesa" type="text" [ngModel]="nuevoNumero()" (ngModelChange)="nuevoNumero.set($event)" placeholder="Ej. Mesa 12, Terraza 01" />
+
+      <label for="capMesa">Capacidad de Comensales</label>
+      <input id="capMesa" type="number" min="1" max="30" [ngModel]="nuevaCapacidad()" (ngModelChange)="nuevaCapacidad.set($event)" />
+
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" (click)="modalCrear.set(false)" [disabled]="guardando()">
+          Cancelar
+        </button>
+        <button type="button" class="btn" (click)="guardarNuevaMesa()" [disabled]="guardando() || !nuevoNumero().trim()">
+          {{ guardando() ? 'Guardando...' : 'Crear Mesa' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal Trasladar / Fusionar mesa -->
+@if (moverMesa(); as mv) {
+  <div class="modal-overlay" (click)="moverMesa.set(null)">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <h3>{{ mv.tipo === 'TRASLADAR' ? 'Trasladar cuenta de ' : 'Fusionar cuenta de ' }}{{ mv.mesa.numeroMesa }}</h3>
+      <p>
+        {{ mv.tipo === 'TRASLADAR'
+          ? 'Selecciona una mesa LIBRE a la que se moverá la comanda.'
+          : 'Selecciona una mesa OCUPADA: los consumos se sumarán a su comanda y esta mesa quedará libre.' }}
+      </p>
+
+      <label for="destinoMesa">Mesa destino</label>
+      <select id="destinoMesa" [ngModel]="destinoId()" (ngModelChange)="destinoId.set($event)">
+        <option [ngValue]="null">-- Seleccionar --</option>
+        @for (d of destinosDisponibles(); track d.id) {
+          <option [ngValue]="d.id">{{ d.numeroMesa }} ({{ d.estado }})</option>
+        }
+      </select>
+
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" (click)="moverMesa.set(null)" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="btn" (click)="confirmarMover()" [disabled]="guardando() || !destinoId()">
+          {{ guardando() ? 'Procesando...' : 'Confirmar' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Detalle vivo de la mesa en panel lateral: el salón sigue visible (se actualiza solo cada 8 s) -->
+<app-panel-lateral [abierto]="mesaDetalle() !== null" [titulo]="tituloDetalle()" [subtitulo]="subtituloDetalle()" ancho="500px" (cerrar)="cerrarDetalle()">
+  @if (mesaDetalle(); as md) {
+      @if (pedidoDetalle(); as p) {
+        <div class="detalle-resumen">
+          <span class="detalle-sub">Total acumulado</span>
+          <span class="detalle-total-monto">S/ {{ p.totalAcumulado.toFixed(2) }}</span>
+        </div>
+      }
+
+      @if (pedidoDetalle(); as p) {
+        @if (listosDetalle().length > 0 && puedeEntregar()) {
+          <div class="banner-listos">
+            <span>🍸 Hay {{ listosDetalle().length }} ítem(s) listos para llevar a la mesa.</span>
+            <button type="button" class="btn btn-exito btn-sm" (click)="entregarTodos(p)" [disabled]="estaProcesando('pedido-' + p.id)">
+              {{ estaProcesando('pedido-' + p.id) ? 'Entregando...' : '✓ Entregar todos los listos (' + listosDetalle().length + ')' }}
+            </button>
+          </div>
+        }
+
+        <ul class="detalle-items">
+          @for (d of p.detalles; track d.id) {
+            <li class="detalle-item" [class.item-listo]="d.estadoPreparacion === 'LISTO'" [class.item-entregado]="d.estadoPreparacion === 'ENTREGADO'">
+              <div class="detalle-item-texto">
+                <strong>{{ d.cantidad }}x {{ d.producto.nombre }}</strong>
+                <span class="detalle-sub">S/ {{ d.subtotal.toFixed(2) }}{{ d.estacion === 'COCINA' ? ' · 🍔 Cocina' : ' · 🍸 Barra' }}</span>
+                @if (d.notasPreparacion) {
+                  <span class="detalle-nota">📝 {{ d.notasPreparacion }}</span>
+                }
+              </div>
+              <span class="estado-item" [ngClass]="'estado-item-' + d.estadoPreparacion.toLowerCase()">
+                {{ etiquetaEstado(d.estadoPreparacion) }}
+              </span>
+              @if (d.estadoPreparacion === 'LISTO' && puedeEntregar()) {
+                <button type="button" class="btn btn-exito btn-sm" (click)="entregarItem(d)" [disabled]="estaProcesando('item-' + d.id)">
+                  ✓ Entregar
+                </button>
+              }
+            </li>
+          } @empty {
+            <li class="detalle-item">Sin ítems en la comanda.</li>
+          }
+        </ul>
+      } @else if (md.estado !== 'LIBRE') {
+        <p class="detalle-vacio">Mesa abierta sin pedido todavía. Toma el primer pedido para empezar la cuenta.</p>
+      } @else {
+        <p class="detalle-vacio">La mesa ya está libre (la cuenta se cobró o se canceló).</p>
+      }
+  }
+  <ng-container ngProjectAs="[pie]">
+    @if (mesaDetalle(); as md) {
+      <div class="detalle-acciones en-panel">
+        <div class="acciones-primarias">
+        <button type="button" class="btn btn-sm" (click)="irAComanda(md)">
+          {{ pedidoDetalle() ? '➕ Agregar Ronda' : '📝 Tomar Pedido' }}
+        </button>
+        @if (md.estado === 'OCUPADA' && pedidoDetalle()) {
+          <button type="button" class="btn btn-aviso btn-sm" (click)="solicitarCuenta(md)" [disabled]="estaProcesando('precuenta-' + md.id)">
+            🧾 Pedir Pre-Cuenta
+          </button>
+        }
+        @if (puedeCobrar() && pedidoDetalle()) {
+          <button type="button" class="btn btn-exito btn-sm" (click)="irACaja(md)">
+            💵 Ir a Cobrar
+          </button>
+        }
+        </div>
+        <div class="acciones-secundarias">
+        @if (md.estado !== 'LIBRE') {
+          <button type="button" class="btn btn-secundario btn-sm" (click)="abrirModalMover(md, 'TRASLADAR')">Trasladar</button>
+          <button type="button" class="btn btn-secundario btn-sm" (click)="abrirModalMover(md, 'FUSIONAR')">Fusionar</button>
+        }
+        @if (md.estado !== 'LIBRE' && !pedidoDetalle()) {
+          <button type="button" class="btn btn-secundario btn-sm" (click)="liberarMesa(md)">Liberar</button>
+        }
+        </div>
+      </div>
+    }
+  </ng-container>
+</app-panel-lateral>

@@ -1,0 +1,511 @@
+<div class="inventario-contenedor">
+  <!-- Cabecera de Inventario -->
+  <div class="inventario-cabecera">
+    <div>
+      <h2>Inventario, Compras y Mermas</h2>
+      <p class="inventario-subtitulo">
+        {{ productos().length }} productos
+        @if (stockBajo().length > 0) { · <span class="sub-alerta">{{ stockBajo().length }} con stock bajo</span> }
+      </p>
+    </div>
+
+    <div class="inventario-acciones">
+      <button type="button" class="btn-secundario" (click)="cargarDatosGenerales()">🔄 Refrescar</button>
+      <button type="button" class="btn" (click)="abrirModalNuevoProducto()">+ Nuevo Producto</button>
+      <button type="button" class="btn btn-exito" (click)="modalCompra.set(true)">📥 Registrar Compra</button>
+      <button type="button" class="btn btn-aviso" (click)="modalMerma.set(true)">⚠️ Registrar Merma</button>
+    </div>
+  </div>
+
+  <!-- Alerta Crítica de Stock Bajo -->
+  @if (stockBajo().length > 0) {
+    <div class="alerta-stock-critico">
+      <div class="alerta-icono">🚨</div>
+      <div class="alerta-contenido">
+        <strong>¡Atención! Hay {{ stockBajo().length }} productos con Stock Bajo o por agotarse:</strong>
+        <div class="alerta-chips">
+          @for (sb of stockBajo(); track sb.id) {
+            <a class="chip-alerta" routerLink="/inventario/stock">
+              {{ sb.nombre }}: <strong>{{ sb.stockActual }} unid.</strong> (Mínimo: {{ sb.stockMinimo }})
+            </a>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Pestañas de Navegación del Inventario -->
+  <nav class="pestanas-inventario" aria-label="Secciones de Inventario">
+    <a class="tab-btn" routerLink="/inventario/stock" routerLinkActive="activo" [attr.aria-current]="pestana() === 'stock' ? 'page' : null">
+      📦 Existencias y Carta ({{ productos().length }})
+    </a>
+    <a class="tab-btn" routerLink="/inventario/categorias" routerLinkActive="activo" [attr.aria-current]="pestana() === 'categorias' ? 'page' : null">
+      🏷️ Categorías ({{ categoriasTodas().length }})
+    </a>
+    <a class="tab-btn" routerLink="/inventario/compras" routerLinkActive="activo" [attr.aria-current]="pestana() === 'compras' ? 'page' : null">
+      📑 Historial de Compras ({{ compras().length }})
+    </a>
+    <a class="tab-btn" routerLink="/inventario/mermas" routerLinkActive="activo" [attr.aria-current]="pestana() === 'mermas' ? 'page' : null">
+      📉 Registro de Mermas ({{ mermas().length }})
+    </a>
+    <a class="tab-btn" routerLink="/inventario/proveedores" routerLinkActive="activo" [attr.aria-current]="pestana() === 'proveedores' ? 'page' : null">
+      🏢 Proveedores ({{ proveedores().length }})
+    </a>
+  </nav>
+
+  <!-- PESTAÑA 1: Existencias y Stock -->
+  @if (pestana() === 'stock') {
+    <div class="seccion-stock">
+      <div class="buscador-stock">
+        <label for="buscarStock">Filtrar por nombre o categoría:</label>
+        <input
+          id="buscarStock"
+          type="text"
+          placeholder="Ej. Cerveza, Ron, Pisco..."
+          [ngModel]="filtroStock()"
+          (ngModelChange)="filtroStock.set($event)" />
+      </div>
+
+      <div class="tabla-scroll">
+      <table class="tabla-inventario">
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Categoría</th>
+            <th>Precio Venta</th>
+            <th>Costo Referencial</th>
+            <th>Stock Actual</th>
+            <th>Stock Mínimo</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of productosFiltrados(); track p.id) {
+            <tr [class.fila-alerta]="p.stockActual <= p.stockMinimo">
+              <td><strong>{{ p.nombre }}</strong></td>
+              <td>{{ p.categoria?.nombre }}</td>
+              <td>S/ {{ p.precioVenta.toFixed(2) }}</td>
+              <td>S/ {{ (p.costoReferencial ?? 0).toFixed(2) }}</td>
+              <td>
+                <span class="stock-valor" [class.texto-peligro]="p.stockActual <= p.stockMinimo">
+                  {{ p.stockActual }} unid.
+                </span>
+              </td>
+              <td>{{ p.stockMinimo }} unid.</td>
+              <td>
+                @if (!p.disponible) {
+                  <span class="badge badge-ocupada">AGOTADO</span>
+                } @else if (p.stockActual <= p.stockMinimo) {
+                  <span class="badge badge-alerta">STOCK BAJO</span>
+                } @else {
+                  <span class="badge badge-libre">DISPONIBLE</span>
+                }
+              </td>
+              <td>
+                <div class="acciones-celda">
+                  <button type="button" class="btn btn-xs" (click)="abrirModalEditarProducto(p)">
+                    ✏️ Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-secundario btn-xs"
+                    (click)="modalAjuste.set(p); deltaAjuste.set(0)">
+                    Ajustar Stock
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-xs"
+                    [class.btn-peligro]="p.disponible"
+                    [class.btn-exito]="!p.disponible"
+                    [disabled]="guardando()"
+                    (click)="alternarDisponibilidad(p)">
+                    {{ p.disponible ? 'Agotar' : 'Activar' }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      </div>
+    </div>
+  }
+
+  <!-- PESTAÑA: Categorías de la carta (con estación del KDS) -->
+  @if (pestana() === 'categorias') {
+    <div class="seccion-proveedores">
+      <div class="proveedor-barra-top">
+        <button type="button" class="btn" (click)="abrirModalNuevaCategoria()">+ Nueva Categoría</button>
+      </div>
+
+      <div class="tabla-scroll">
+      <table class="tabla-inventario">
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Descripción</th>
+            <th>Estación</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of categoriasTodas(); track c.id) {
+            <tr [class.fila-inactiva]="!c.activo">
+              <td><strong>{{ c.nombre }}</strong></td>
+              <td>{{ c.descripcion || '-' }}</td>
+              <td>
+                <span class="badge-estacion" [class.badge-cocina]="c.estacion === 'COCINA'">
+                  {{ c.estacion === 'COCINA' ? '🍔 COCINA' : '🍸 BARRA' }}
+                </span>
+              </td>
+              <td>
+                <span class="badge" [class.badge-libre]="c.activo" [class.badge-ocupada]="!c.activo">{{ c.activo ? 'ACTIVA' : 'INACTIVA' }}</span>
+              </td>
+              <td>
+                <div class="acciones-celda">
+                  <button type="button" class="btn btn-xs" (click)="abrirModalEditarCategoria(c)">✏️ Editar</button>
+                  <button type="button" class="btn btn-xs" [class.btn-peligro]="c.activo" [class.btn-exito]="!c.activo"
+                          [disabled]="guardando()" (click)="alternarEstadoCategoria(c)">
+                    {{ c.activo ? 'Desactivar' : 'Activar' }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5">No hay categorías registradas.</td></tr>
+          }
+        </tbody>
+      </table>
+      </div>
+    </div>
+  }
+
+  <!-- PESTAÑA 2: Compras a Proveedores -->
+  @if (pestana() === 'compras') {
+    <div class="seccion-compras">
+      @if (compras().length === 0) {
+        <p class="sin-registros">No se han registrado facturas de compra aún.</p>
+      } @else {
+        <div class="tabla-scroll">
+        <table class="tabla-inventario">
+          <thead>
+            <tr>
+              <th>Factura / Nro</th>
+              <th>Proveedor</th>
+              <th>Fecha Compra</th>
+              <th>Total Compra</th>
+              <th>Ítems Recibidos</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of compras(); track c.id) {
+              <tr>
+                <td><strong>{{ c.tipoComprobante }} {{ c.numeroFactura }}</strong></td>
+                <td>{{ c.proveedor.razonSocial }} ({{ c.proveedor.rucDni }})</td>
+                <td>{{ c.fechaCompra | date:'mediumDate' }}</td>
+                <td><strong>S/ {{ c.totalCompra.toFixed(2) }}</strong></td>
+                <td>
+                  <ul class="lista-detalles-compra">
+                    @for (d of c.detalles; track d.id) {
+                      <li>{{ d.cantidad }}x {{ d.producto.nombre }} (S/ {{ d.costoUnitario.toFixed(2) }} c/u)</li>
+                    }
+                  </ul>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- PESTAÑA 3: Registro de Mermas -->
+  @if (pestana() === 'mermas') {
+    <div class="seccion-mermas">
+      @if (mermas().length === 0) {
+        <p class="sin-registros">No hay mermas ni roturas registradas en el historial.</p>
+      } @else {
+        <div class="tabla-scroll">
+        <table class="tabla-inventario">
+          <thead>
+            <tr>
+              <th>Fecha / Hora</th>
+              <th>Producto</th>
+              <th>Cantidad de Baja</th>
+              <th>Motivo Tipificado</th>
+              <th>Observación</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of mermas(); track m.id) {
+              <tr>
+                <td>{{ m.fechaHora | date:'short' }}</td>
+                <td><strong>{{ m.producto.nombre }}</strong></td>
+                <td><span class="badge badge-ocupada">-{{ m.cantidad }} unid.</span></td>
+                <td><span class="badge badge-cuenta">{{ m.motivo }}</span></td>
+                <td>{{ m.observacion || 'Sin observaciones' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- PESTAÑA 4: Directorio de Proveedores -->
+  @if (pestana() === 'proveedores') {
+    <div class="seccion-proveedores">
+      <div class="proveedor-barra-top">
+        <button type="button" class="btn" (click)="abrirModalNuevoProveedor()">+ Nuevo Proveedor</button>
+      </div>
+
+      <div class="tabla-scroll">
+      <table class="tabla-inventario">
+        <thead>
+          <tr>
+            <th>RUC / DNI</th>
+            <th>Razón Social</th>
+            <th>Teléfono</th>
+            <th>Email</th>
+            <th>Contacto</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (pr of proveedores(); track pr.id) {
+            <tr>
+              <td><strong>{{ pr.rucDni }}</strong></td>
+              <td>{{ pr.razonSocial }}</td>
+              <td>{{ pr.telefono || '-' }}</td>
+              <td>{{ pr.email || '-' }}</td>
+              <td>{{ pr.contactoNombre || '-' }}</td>
+              <td>
+                <div class="acciones-celda">
+                  <button type="button" class="btn btn-xs" (click)="abrirModalEditarProveedor(pr)">✏️ Editar</button>
+                  <button type="button" class="btn btn-peligro btn-xs" [disabled]="guardando()" (click)="eliminarProveedor(pr)">🗑 Eliminar</button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      </div>
+    </div>
+  }
+</div>
+
+<!-- Panel lateral 1: Nuevo / editar producto (la tabla sigue visible) -->
+<app-panel-lateral [abierto]="modalProducto()" [titulo]="productoEditandoId() === null ? 'Nuevo producto de la carta' : 'Editar producto'" [subtitulo]="productoEditandoId() === null ? 'Se agrega a la carta con su stock inicial' : 'El stock se corrige con Ajustar Stock'" ancho="460px" (cerrar)="cerrarModalProducto()">
+  @if (modalProducto()) {
+
+      <label for="pNombre">Nombre Comercial</label>
+      <input id="pNombre" type="text" [ngModel]="nuevoProd().nombre" (ngModelChange)="nuevoProd.update(n => ({...n, nombre: $event}))" placeholder="Ej. Pisco Portón Mosto Verde" />
+
+      <label for="pCat">Categoría</label>
+      <select id="pCat" [ngModel]="nuevoProd().categoriaId" (ngModelChange)="nuevoProd.update(n => ({...n, categoriaId: $event}))">
+        @for (c of categoriasParaProducto(); track c.id) {
+          <option [ngValue]="c.id">{{ c.nombre }}{{ c.activo ? '' : ' (inactiva)' }} · {{ c.estacion === 'COCINA' ? '🍔' : '🍸' }}</option>
+        }
+      </select>
+
+      <div class="form-grid-2">
+        <div>
+          <label for="pPrecio">Precio Venta (S/)</label>
+          <input id="pPrecio" type="number" step="0.5" [ngModel]="nuevoProd().precioVenta" (ngModelChange)="nuevoProd.update(n => ({...n, precioVenta: $event}))" />
+        </div>
+        <div>
+          <label for="pCosto">Costo Ref. (S/)</label>
+          <input id="pCosto" type="number" step="0.5" [ngModel]="nuevoProd().costoReferencial" (ngModelChange)="nuevoProd.update(n => ({...n, costoReferencial: $event}))" />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div>
+          <label for="pStock">{{ productoEditandoId() === null ? 'Stock Inicial' : 'Stock Actual' }}</label>
+          <input id="pStock" type="number" [readonly]="productoEditandoId() !== null"
+                 [title]="productoEditandoId() !== null ? 'Para corregir el stock usa Ajustar Stock' : ''"
+                 [ngModel]="nuevoProd().stockActual" (ngModelChange)="nuevoProd.update(n => ({...n, stockActual: $event}))" />
+          @if (productoEditandoId() !== null) {
+            <small class="ayuda-campo">Se corrige con “Ajustar Stock”.</small>
+          }
+        </div>
+        <div>
+          <label for="pMin">Stock Mínimo</label>
+          <input id="pMin" type="number" [ngModel]="nuevoProd().stockMinimo" (ngModelChange)="nuevoProd.update(n => ({...n, stockMinimo: $event}))" />
+        </div>
+      </div>
+  }
+  <ng-container ngProjectAs="[pie]">
+    @if (modalProducto()) {
+        <button type="button" class="btn-secundario" (click)="cerrarModalProducto()" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="btn" (click)="guardarProducto()" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : (productoEditandoId() === null ? 'Guardar Producto' : 'Guardar Cambios') }}
+        </button>
+    }
+  </ng-container>
+</app-panel-lateral>
+
+<!-- Modal 2: Ajustar Stock -->
+@if (modalAjuste(); as p) {
+  <div class="modal-overlay" (click)="modalAjuste.set(null)">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <h3>Ajustar Stock Físico: {{ p.nombre }}</h3>
+      <p>Stock actual registrado en sistema: <strong>{{ p.stockActual }} unidades</strong>.</p>
+
+      <label for="delta">Diferencia a aplicar (+ para aumentar, - para descontar):</label>
+      <input id="delta" type="number" [ngModel]="deltaAjuste()" (ngModelChange)="deltaAjuste.set($event)" placeholder="Ej. +5 o -2" />
+
+      <p class="nuevo-stock-previsto">
+        Nuevo stock resultante: <strong>{{ nuevoStockPrevisto() }} unidades</strong>
+      </p>
+
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" (click)="modalAjuste.set(null)" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="btn btn-exito" (click)="confirmarAjusteStock()" [disabled]="guardando()">
+          {{ guardando() ? 'Aplicando...' : 'Aplicar Ajuste' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Panel lateral 2: Registrar compra -->
+<app-panel-lateral [abierto]="modalCompra()" [titulo]="'📥 Registrar compra de mercadería'" [subtitulo]="'Ingresa la factura o guía del proveedor; el stock sube al registrar'" ancho="600px" (cerrar)="modalCompra.set(false)">
+  @if (modalCompra()) {
+
+      <label for="cpProv">Distribuidor / Proveedor:</label>
+      <select id="cpProv" [ngModel]="nuevaCompraProveedorId()" (ngModelChange)="nuevaCompraProveedorId.set($event)">
+        @for (pr of proveedores(); track pr.id) {
+          <option [ngValue]="pr.id">{{ pr.razonSocial }} ({{ pr.rucDni }})</option>
+        }
+      </select>
+
+      <label for="cpFactura">Número de Factura o Guía:</label>
+      <input id="cpFactura" type="text" [ngModel]="nuevaCompraFactura()" (ngModelChange)="nuevaCompraFactura.set($event)" placeholder="Ej. F001-0004921" />
+
+      <h4>Licores e Insumos Recibidos:</h4>
+      @for (item of nuevaCompraItems(); track $index; let i = $index) {
+        <div class="fila-compra-item">
+          <select [ngModel]="item.productoId" (ngModelChange)="actualizarItemCompra(i, { productoId: $event })" class="compra-producto" aria-label="Producto">
+            @for (p of productos(); track p.id) {
+              <option [ngValue]="p.id">{{ p.nombre }}</option>
+            }
+          </select>
+          <input type="number" min="1" placeholder="Cant." [ngModel]="item.cantidad" (ngModelChange)="actualizarItemCompra(i, { cantidad: $event })" class="compra-cantidad" aria-label="Cantidad" />
+          <input type="number" min="0.1" step="0.5" placeholder="Costo U." [ngModel]="item.costoUnitario" (ngModelChange)="actualizarItemCompra(i, { costoUnitario: $event })" class="compra-costo" aria-label="Costo unitario" />
+          <button type="button" class="btn-secundario btn-xs" (click)="eliminarItemCompra(i)">×</button>
+        </div>
+      }
+      <button type="button" class="btn-secundario btn-xs" (click)="agregarItemCompra()">+ Agregar Otro Producto</button>
+  }
+  <ng-container ngProjectAs="[pie]">
+    @if (modalCompra()) {
+        <button type="button" class="btn-secundario" (click)="modalCompra.set(false)" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="btn btn-exito" (click)="confirmarRegistroCompra()" [disabled]="guardando()">
+          {{ guardando() ? 'Registrando...' : 'Registrar Ingreso' }}
+        </button>
+    }
+  </ng-container>
+</app-panel-lateral>
+
+<!-- Modal 4: Registrar Merma -->
+@if (modalMerma()) {
+  <div class="modal-overlay" (click)="modalMerma.set(false)">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <h3>⚠️ Registrar Baja de Mercadería / Merma</h3>
+
+      <label for="mProd">Producto Afectado:</label>
+      <select id="mProd" [ngModel]="nuevaMerma().productoId" (ngModelChange)="nuevaMerma.update(n => ({...n, productoId: $event}))">
+        @for (p of productos(); track p.id) {
+          <option [ngValue]="p.id">{{ p.nombre }} (Stock: {{ p.stockActual }})</option>
+        }
+      </select>
+
+      <label for="mCant">Cantidad a Dar de Baja:</label>
+      <input id="mCant" type="number" min="1" [ngModel]="nuevaMerma().cantidad" (ngModelChange)="nuevaMerma.update(n => ({...n, cantidad: $event}))" />
+
+      <label for="mMot">Motivo Tipificado:</label>
+      <select id="mMot" [ngModel]="nuevaMerma().motivo" (ngModelChange)="nuevaMerma.update(n => ({...n, motivo: $event}))">
+        <option value="ROTURA">Botella Rota / Caída</option>
+        <option value="VENCIMIENTO">Producto Vencido / Descompuesto</option>
+        <option value="PREPARACION_ERRONEA">Preparación Errónea / Derrame</option>
+      </select>
+
+      <label for="mObs">Observación o Explicación:</label>
+      <input id="mObs" type="text" [ngModel]="nuevaMerma().observacion" (ngModelChange)="nuevaMerma.update(n => ({...n, observacion: $event}))" placeholder="Ej. Se quebró al descorchar en barra" />
+
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" (click)="modalMerma.set(false)" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="btn btn-aviso" (click)="confirmarRegistroMerma()" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : 'Confirmar Merma' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal 5: Nuevo Proveedor -->
+@if (modalProveedor()) {
+  <div class="modal-overlay" (click)="modalProveedor.set(false)">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <h3>{{ proveedorEditandoId() === null ? '+ Dar de Alta Proveedor / Distribuidor' : '✏️ Editar Proveedor' }}</h3>
+
+      <label for="prRuc">RUC o DNI:</label>
+      <input id="prRuc" type="text" maxlength="11" [ngModel]="nuevoProv().rucDni" (ngModelChange)="nuevoProv.update(n => ({...n, rucDni: $event}))" placeholder="20100012345" />
+
+      <label for="prRazon">Razón Social:</label>
+      <input id="prRazon" type="text" [ngModel]="nuevoProv().razonSocial" (ngModelChange)="nuevoProv.update(n => ({...n, razonSocial: $event}))" placeholder="Distribuidora de Licores San Juan S.A.C." />
+
+      <label for="prTel">Teléfono:</label>
+      <input id="prTel" type="text" [ngModel]="nuevoProv().telefono" (ngModelChange)="nuevoProv.update(n => ({...n, telefono: $event}))" placeholder="987654321" />
+
+      <label for="prEmail">Email:</label>
+      <input id="prEmail" type="email" [ngModel]="nuevoProv().email" (ngModelChange)="nuevoProv.update(n => ({...n, email: $event}))" placeholder="ventas@distribuidora.pe" />
+
+      <label for="prContacto">Nombre de Contacto:</label>
+      <input id="prContacto" type="text" [ngModel]="nuevoProv().contactoNombre" (ngModelChange)="nuevoProv.update(n => ({...n, contactoNombre: $event}))" placeholder="Ej. Atención Mayorista" />
+
+      <label for="prDir">Dirección:</label>
+      <input id="prDir" type="text" [ngModel]="nuevoProv().direccion" (ngModelChange)="nuevoProv.update(n => ({...n, direccion: $event}))" placeholder="Ej. Av. Industrial 320" />
+
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" (click)="modalProveedor.set(false)" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="btn" (click)="guardarProveedor()" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : (proveedorEditandoId() === null ? 'Guardar Proveedor' : 'Guardar Cambios') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal 6: Crear / Editar Categoría -->
+@if (modalCategoria()) {
+  <div class="modal-overlay" (click)="modalCategoria.set(false)">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <h3>{{ categoriaEditandoId() === null ? '+ Nueva Categoría de la Carta' : '✏️ Editar Categoría' }}</h3>
+
+      <label for="catNombre">Nombre:</label>
+      <input id="catNombre" type="text" maxlength="60" [ngModel]="formCategoria().nombre" (ngModelChange)="formCategoria.update(f => ({...f, nombre: $event}))" placeholder="Ej. Hamburguesas" />
+
+      <label for="catDesc">Descripción:</label>
+      <input id="catDesc" type="text" maxlength="200" [ngModel]="formCategoria().descripcion" (ngModelChange)="formCategoria.update(f => ({...f, descripcion: $event}))" placeholder="Ej. Hamburguesas artesanales y sánguches" />
+
+      <label for="catEstacion">Estación de preparación (KDS):</label>
+      <select id="catEstacion" [ngModel]="formCategoria().estacion" (ngModelChange)="formCategoria.update(f => ({...f, estacion: $event}))">
+        <option value="BARRA">🍸 Barra (tragos y bebidas)</option>
+        <option value="COCINA">🍔 Cocina (comidas y piqueos)</option>
+      </select>
+
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" (click)="modalCategoria.set(false)" [disabled]="guardando()">Cancelar</button>
+        <button type="button" class="btn" (click)="guardarCategoria()" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando...' : (categoriaEditandoId() === null ? 'Crear Categoría' : 'Guardar Cambios') }}
+        </button>
+      </div>
+    </div>
+  </div>
+}

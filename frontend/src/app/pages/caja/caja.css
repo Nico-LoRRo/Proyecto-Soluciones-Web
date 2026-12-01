@@ -1,0 +1,384 @@
+/* Estados de ítem, pulso en vivo y pastillas del modo POS: compartidos en styles.css */
+.caja-contenedor { display: flex; flex-direction: column; gap: 1.5rem; }
+
+.caja-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.caja-cabecera h2 { margin: 0; }
+.caja-subtitulo { color: var(--texto-secundario); margin: 0.25rem 0 0; font-size: 0.95rem; }
+.caja-estado-acciones { display: flex; align-items: center; gap: 1rem; }
+
+/* Tarjetas base del POS */
+.tarjeta-balance,
+.panel-precuenta,
+.panel-pasarela,
+.caja-bloqueada-banner {
+  background: var(--bg-superficie);
+  border: 1px solid var(--color-borde-suave);
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-sm);
+}
+
+/* Balance */
+.balance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 1rem; }
+
+.tarjeta-balance { padding: 1.25rem; display: flex; flex-direction: column; }
+
+.balance-titulo {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--texto-secundario);
+}
+
+.balance-monto {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: var(--texto-principal);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  margin: 0.25rem 0;
+}
+
+.balance-sub { font-size: 0.78rem; color: var(--texto-atenuado); }
+.balance-efectivo .balance-monto { color: var(--color-exito); }
+.balance-yape .balance-monto { color: var(--color-violeta); }
+.balance-tarjeta .balance-monto { color: var(--color-info); }
+
+/* Caja bloqueada: tarjeta acogedora con ícono en squircle */
+.caja-bloqueada-banner { padding: 3rem 1.5rem; text-align: center; }
+
+.icono-bloqueo {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  background: var(--color-aviso-suave);
+  font-size: 2rem;
+}
+
+.caja-bloqueada-banner h3 { margin: 0.5rem 0; font-weight: 800; letter-spacing: -0.02em; }
+.caja-bloqueada-banner p { color: var(--texto-secundario); margin-bottom: 1.5rem; }
+
+.selector-modo-pos { margin-bottom: 1rem; }
+.modo-pos-btn { padding: 0.5rem 1.1rem; font-size: 0.92rem; font-weight: 700; }
+
+/* Layout POS */
+.pos-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem; }
+
+.panel-precuenta,
+.panel-pasarela {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.panel-precuenta h3,
+.panel-pasarela h3 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.campo-mesa-select label { margin: 0 0 0.35rem; }
+.precuenta-detalle { display: flex; flex-direction: column; gap: 1rem; }
+
+/* Fondos internos en piedra cálida */
+.precuenta-header,
+.totales-precuenta,
+.caja-vuelto,
+.pago-mixto-panel {
+  background: var(--bg-destacado);
+  border-radius: 12px;
+}
+
+.precuenta-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--texto-secundario);
+  padding: 0.5rem 0.8rem;
+}
+
+.tabla-precuenta { margin: 0; font-size: 0.9rem; box-shadow: none; }
+.totales-precuenta { padding: 1rem; display: flex; flex-direction: column; gap: 0.4rem; }
+
+.renglon-totales {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  color: var(--texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.total-resaltado {
+  border-top: 1px dashed var(--color-borde);
+  padding-top: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 1.2rem;
+  color: var(--texto-principal);
+}
+
+.total-resaltado strong { color: var(--color-primario); }
+.sin-precuenta { text-align: center; padding: 3rem 1rem; color: var(--texto-secundario); }
+
+/* Pasarela de cobro: tarjetas-botón */
+.radio-grupo,
+.metodos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.btn-tipo,
+.btn-metodo {
+  padding: 0.62rem 0.75rem;
+  font-size: 0.88rem;
+  border-radius: 12px;
+  background: var(--bg-destacado);
+  color: var(--texto-secundario);
+  border: 1.5px solid transparent;
+  box-shadow: none;
+}
+
+.btn-tipo:hover:not(.activo):not(:disabled),
+.btn-metodo:hover:not(.activo):not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--texto-principal);
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-tipo.activo,
+.btn-metodo.activo {
+  background: var(--color-primario-suave);
+  color: var(--color-primario);
+  border-color: var(--color-primario);
+  font-weight: 700;
+}
+
+.campo-pago { display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* Denominaciones rápidas de billetes */
+.denominaciones-contenedor { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.25rem 0; }
+
+.denominaciones-etiqueta {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--texto-secundario);
+}
+
+.denominaciones-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+
+.btn-denom {
+  padding: 0.5rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--bg-superficie);
+  color: var(--texto-principal);
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  box-shadow: 0 1px 0 var(--color-borde), 0 2px 6px rgba(24, 24, 27, 0.04);
+}
+
+.btn-denom:hover:not(:disabled),
+.btn-denom-exacto {
+  background: var(--color-primario-suave);
+  color: var(--color-primario);
+  border-color: var(--color-primario-borde);
+}
+
+.btn-denom:hover:not(:disabled) { box-shadow: 0 2px 6px rgba(24, 24, 27, 0.04); }
+.btn-denom-exacto { grid-column: span 3; font-weight: 800; }
+
+.btn-denom-limpiar { background: var(--color-peligro-suave); color: var(--color-peligro); border-color: var(--color-peligro-borde); }
+
+.btn-denom-limpiar:hover:not(:disabled) { background: var(--color-peligro); color: #ffffff; border-color: var(--color-peligro); }
+
+.caja-vuelto {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  color: var(--texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.caja-vuelto.vuelto-positivo { background: var(--color-exito-suave); color: var(--color-exito-texto); font-weight: 700; }
+
+/* Pago dividido: billetera + monto en una fila */
+.pago-mixto-panel { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem; }
+.pago-mixto-panel label { margin-top: 0.35rem; }
+.mixto-aviso { margin: 0; font-size: 0.82rem; color: var(--texto-secundario); font-weight: 600; }
+.mixto-digital-row { display: flex; gap: 0.5rem; align-items: center; }
+.mixto-digital-row select { flex: 0 0 96px; margin: 0; }
+.mixto-digital-row input { flex: 1; margin: 0; }
+
+.btn-cobrar-accion {
+  min-height: 52px;
+  padding: 0.95rem;
+  font-size: 1.02rem;
+  font-weight: 800;
+  margin-top: 0.5rem;
+  border-radius: 14px;
+}
+
+/* Venta directa en mostrador */
+.panel-mostrador { gap: 0.75rem; }
+.buscador-mostrador { width: 100%; }
+.chips-mostrador { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+.chip-mostrador {
+  background: var(--bg-superficie);
+  color: var(--texto-secundario);
+  border: 1px solid var(--color-borde-suave);
+  border-radius: var(--radio-full);
+  padding: 0.32rem 0.8rem;
+  font-size: 0.8rem;
+}
+
+.grid-mostrador {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  gap: 0.5rem;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 0.15rem;
+}
+
+.prod-mostrador {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.4rem;
+  text-align: left;
+  min-height: 76px;
+  background: var(--bg-superficie);
+  color: var(--texto-principal);
+  border: 1px solid var(--color-borde-suave);
+  border-radius: 12px;
+  padding: 0.6rem 0.7rem;
+  font-size: 0.82rem;
+  box-shadow: var(--sombra-sm);
+}
+
+.prod-mostrador:hover:not(:disabled) { border-color: var(--color-primario-borde); background: var(--color-primario-suave); box-shadow: var(--sombra-sm); transform: none; }
+
+.prod-mostrador-nombre { font-weight: 600; line-height: 1.2; }
+
+.prod-mostrador-pie {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 0.75rem;
+  color: var(--texto-secundario);
+  font-variant-numeric: tabular-nums;
+}
+
+.prod-mostrador-pie strong { color: var(--texto-principal); }
+.stock-bajo-mostrador { color: var(--color-peligro); font-weight: 700; }
+
+.carrito-mostrador {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  border-top: 1px solid var(--color-borde-suave);
+  padding-top: 0.75rem;
+}
+
+.item-mostrador {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px dashed var(--color-borde);
+}
+
+.item-mostrador-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.item-mostrador-notas { font-size: 0.78rem; padding: 0.28rem 0.5rem; border-radius: 10px; }
+
+.item-mostrador-controles {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-mostrador-subtotal { min-width: 70px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Candados de cobro */
+.alerta-cobro { padding: 0.65rem 0.85rem; border-radius: 12px; font-size: 0.85rem; font-weight: 600; }
+
+.alerta-cobro-preparacion { background: var(--color-aviso-suave); border: 1px solid var(--color-aviso-borde); color: var(--color-aviso-texto); }
+
+.alerta-cobro-listos { background: var(--color-primario-suave); border: 1px solid var(--color-primario-borde); color: var(--color-primario-texto); }
+
+.lista-cobro-pendiente { margin: 0.5rem 0 0; padding-left: 1.2rem; font-size: 0.9rem; }
+
+/* Candado de cierre de turno */
+.pendientes-cierre {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  background: var(--color-peligro-suave);
+  border: 1px solid var(--color-peligro-borde);
+  border-radius: var(--radio-md);
+  font-size: 0.88rem;
+  color: var(--texto-principal);
+}
+
+.pendientes-cierre ul { margin: 0.5rem 0; padding-left: 1.2rem; }
+
+.check-cierre {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-weight: 600;
+  margin: 0.5rem 0 0;
+  cursor: pointer;
+}
+
+.check-cierre input { margin-top: 0.2rem; }
+
+/* Pantallas medianas y pequeñas: una columna y modo POS a todo lo ancho */
+@media (max-width: 900px) {
+  .pos-layout { grid-template-columns: minmax(0, 1fr); }
+  .selector-modo-pos { display: flex; width: 100%; }
+  .modo-pos-btn { flex: 1; }
+}
+
+/* Datos del cliente del comprobante */
+.cliente-comprobante { display: flex; flex-direction: column; gap: 0.3rem; }
+.cliente-comprobante label { margin: 0.35rem 0 0.15rem; }
+.cliente-fila { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 0.6rem; }
+.aviso-cliente { color: var(--color-aviso-texto); font-weight: 600; font-size: 0.8rem; }
+.ayuda-cliente { color: var(--texto-atenuado); font-size: 0.78rem; }
+
+/* Boleta, Factura y Ticket en una sola fila */
+.radio-grupo { grid-template-columns: repeat(3, 1fr); }

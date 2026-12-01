@@ -1,0 +1,22 @@
+@if (abierto()) {
+  <div class="panel-fondo" (click)="cerrar.emit()"></div>
+  <aside class="panel-lateral" role="dialog" aria-modal="true" [attr.aria-label]="titulo()" [style.--ancho-panel]="ancho()">
+    <header class="panel-cabecera">
+      <div>
+        <h3>{{ titulo() }}</h3>
+        @if (subtitulo()) {
+          <p class="panel-subtitulo">{{ subtitulo() }}</p>
+        }
+      </div>
+      <button type="button" class="panel-cerrar" aria-label="Cerrar panel" (click)="cerrar.emit()">×</button>
+    </header>
+
+    <div class="panel-cuerpo">
+      <ng-content />
+    </div>
+
+    <footer class="panel-pie">
+      <ng-content select="[pie]" />
+    </footer>
+  </aside>
+}

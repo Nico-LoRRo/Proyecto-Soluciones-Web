@@ -1,0 +1,43 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { TurnoCaja, AperturaCajaRequest, CierreCajaRequest, ResumenPendientesCaja } from '../models/turno-caja.model';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class CajaService {
+  private http = inject(HttpClient);
+  private api = `${environment.apiUrl}/v1/caja`;
+
+  // 1. Obtener la sesión de caja activa actual
+  obtenerTurnoActual(): Observable<TurnoCaja> {
+    return this.http.get<TurnoCaja>(`${this.api}/turno-actual`);
+  }
+
+  // 2. Verificar si existe una sesión de caja abierta en este momento
+  hayTurnoAbierto(): Observable<{ abierto: boolean }> {
+    return this.http.get<{ abierto: boolean }>(`${this.api}/hay-turno-abierto`);
+  }
+
+  // 3. Listar historial de turnos pasados con sus diferencias de arqueo
+  listarHistorial(): Observable<TurnoCaja[]> {
+    return this.http.get<TurnoCaja[]>(`${this.api}/historial`);
+  }
+
+  // 3b. Cuentas aún sin cobrar antes de cerrar turno
+  obtenerResumenPendientes(): Observable<ResumenPendientesCaja> {
+    return this.http.get<ResumenPendientesCaja>(`${this.api}/resumen-pendientes`);
+  }
+
+  // 4. Apertura de caja con fondo inicial
+  abrirTurno(req: AperturaCajaRequest): Observable<TurnoCaja> {
+    return this.http.post<TurnoCaja>(`${this.api}/abrir`, req);
+  }
+
+  // 5. Cierre de turno con arqueo ciego (calcula la diferencia de efectivo)
+  cerrarTurno(req: CierreCajaRequest): Observable<TurnoCaja> {
+    return this.http.post<TurnoCaja>(`${this.api}/cerrar`, req);
+  }
+}

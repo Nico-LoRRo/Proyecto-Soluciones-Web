@@ -1,0 +1,41 @@
+<div class="modal-overlay" (click)="cerrar()">
+  <div class="modal-contenido" role="dialog" aria-modal="true" [attr.aria-label]="titulo()" (click)="$event.stopPropagation()">
+    <h3>{{ titulo() }}</h3>
+    @if (descripcion()) {
+      <p class="pin-descripcion">{{ descripcion() }}</p>
+    }
+    <ng-content />
+
+    <label for="pinMotivo">Motivo</label>
+    <input
+      id="pinMotivo"
+      type="text"
+      maxlength="200"
+      [placeholder]="placeholderMotivo()"
+      [ngModel]="motivo()"
+      (ngModelChange)="motivo.set($event); error.set(null)" />
+
+    <label for="pinAdmin">PIN de Administrador</label>
+    <input
+      id="pinAdmin"
+      type="password"
+      inputmode="numeric"
+      maxlength="4"
+      autocomplete="off"
+      placeholder="••••"
+      [ngModel]="pin()"
+      (ngModelChange)="pin.set($event); error.set(null)"
+      (keyup.enter)="enviar()" />
+
+    @if (error()) {
+      <p class="pin-error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="modal-botones">
+      <button type="button" class="btn-secundario" [disabled]="procesando()" (click)="cerrar()">Cancelar</button>
+      <button type="button" class="btn btn-peligro" [disabled]="procesando()" (click)="enviar()">
+        {{ procesando() ? 'Procesando...' : textoConfirmar() }}
+      </button>
+    </div>
+  </div>
+</div>

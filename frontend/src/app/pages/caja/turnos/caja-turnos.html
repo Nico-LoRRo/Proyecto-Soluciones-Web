@@ -1,0 +1,91 @@
+<div class="turnos-contenedor">
+  <div class="turnos-cabecera">
+    <div>
+      <h2>Turnos de caja</h2>
+      <p class="turnos-subtitulo">
+        {{ cerrados().length }} turnos cerrados
+        @if (conDiferencia() > 0) {
+          · <span class="con-diferencia">{{ conDiferencia() }} con diferencia en el arqueo</span>
+        }
+      </p>
+    </div>
+    <button type="button" class="btn btn-secundario" [disabled]="cargando()" (click)="cargar()">
+      {{ cargando() ? 'Actualizando...' : '🔄 Actualizar' }}
+    </button>
+  </div>
+
+  <div class="lista-turnos">
+    @if (turnos().length === 0) {
+      <p class="vacio">{{ cargando() ? 'Cargando turnos...' : 'Aún no hay turnos registrados.' }}</p>
+    } @else {
+      <div class="tabla-scroll">
+        <table class="tabla-turnos">
+          <thead>
+            <tr>
+              <th>Turno</th>
+              <th>Apertura</th>
+              <th>Cierre</th>
+              <th>Fondo</th>
+              <th>Efectivo sistema</th>
+              <th>Contado</th>
+              <th>Arqueo</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of turnos(); track t.id) {
+              <tr class="fila-turno" [class.fila-activa]="seleccionado()?.id === t.id" tabindex="0"
+                  (click)="seleccionado.set(t)" (keydown.enter)="seleccionado.set(t)">
+                <td><strong>#{{ t.id }}</strong></td>
+                <td>{{ t.fechaApertura | date:'short' }}</td>
+                <td>{{ t.fechaCierre ? (t.fechaCierre | date:'short') : '—' }}</td>
+                <td>S/ {{ t.fondoInicial.toFixed(2) }}</td>
+                <td>{{ soles(t.totalEfectivoSistema) }}</td>
+                <td>{{ t.conteoEfectivoCiego != null ? 'S/ ' + t.conteoEfectivoCiego.toFixed(2) : '—' }}</td>
+                <td [class.dif-falta]="(t.diferencia ?? 0) < 0" [class.dif-sobra]="(t.diferencia ?? 0) > 0">{{ textoDiferencia(t) }}</td>
+                <td><span class="badge" [class.badge-libre]="t.estado === 'ABIERTO'" [class.badge-ocupada]="t.estado !== 'ABIERTO'">{{ t.estado }}</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </div>
+</div>
+
+<!-- Detalle del turno en panel lateral -->
+<app-panel-lateral
+  [abierto]="seleccionado() !== null"
+  [titulo]="seleccionado() ? 'Turno #' + seleccionado()!.id : ''"
+  [subtitulo]="seleccionado()?.estado === 'ABIERTO' ? 'Turno abierto' : 'Turno cerrado'"
+  ancho="400px"
+  (cerrar)="seleccionado.set(null)">
+  @if (seleccionado(); as t) {
+    <dl class="detalle-turno">
+      <dt>Cajero</dt><dd>{{ t.usuario.nombreCompleto || t.usuario.username }}</dd>
+      <dt>Apertura</dt><dd>{{ t.fechaApertura | date:'medium' }}</dd>
+      <dt>Cierre</dt><dd>{{ t.fechaCierre ? (t.fechaCierre | date:'medium') : 'En curso' }}</dd>
+    </dl>
+
+    <h4 class="detalle-titulo">Cobrado por el sistema</h4>
+    <dl class="detalle-turno montos">
+      <dt>💵 Efectivo</dt><dd>{{ soles(t.totalEfectivoSistema) }}</dd>
+      <dt>📱 Yape / Plin</dt><dd>{{ soles(t.totalYapeSistema) }}</dd>
+      <dt>💳 Tarjeta</dt><dd>{{ soles(t.totalTarjetaSistema) }}</dd>
+      <dt class="total">Total</dt><dd class="total">{{ soles(totalSistema(t)) }}</dd>
+    </dl>
+
+    <h4 class="detalle-titulo">Arqueo de efectivo</h4>
+    <dl class="detalle-turno montos">
+      <dt>Fondo inicial</dt><dd>S/ {{ t.fondoInicial.toFixed(2) }}</dd>
+      <dt>Esperado en gaveta</dt><dd>{{ soles(efectivoEsperado(t)) }}</dd>
+      <dt>Contado (ciego)</dt><dd>{{ t.conteoEfectivoCiego != null ? 'S/ ' + t.conteoEfectivoCiego.toFixed(2) : '—' }}</dd>
+      <dt class="total">Resultado</dt>
+      <dd class="total" [class.dif-falta]="(t.diferencia ?? 0) < 0" [class.dif-sobra]="(t.diferencia ?? 0) > 0">{{ textoDiferencia(t) }}</dd>
+    </dl>
+
+    @if (t.totalEfectivoSistema == null) {
+      <p class="nota-oculto">Los montos del sistema se ocultan mientras el turno está abierto (arqueo ciego).</p>
+    }
+  }
+</app-panel-lateral>

@@ -1,0 +1,255 @@
+package com.percy.cursos.service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.percy.cursos.dto.AnularItemRequest;
+import com.percy.cursos.dto.CobrarVentaRequest;
+import com.percy.cursos.dto.CrearPedidoRequest;
+import com.percy.cursos.dto.ItemPagoRequest;
+import com.percy.cursos.exception.ConflictException;
+import com.percy.cursos.exception.ResourceNotFoundException;
+import com.percy.cursos.model.Anulacion;
+import com.percy.cursos.model.DetallePedido;
+import com.percy.cursos.model.DetalleVenta;
+import com.percy.cursos.model.Pago;
+import com.percy.cursos.model.Pedido;
+import com.percy.cursos.model.Producto;
+import com.percy.cursos.model.TurnoCaja;
+import com.percy.cursos.model.Usuario;
+import com.percy.cursos.model.Venta;
+import com.percy.cursos.repository.AnulacionRepository;
+import com.percy.cursos.repository.PedidoRepository;
+import com.percy.cursos.repository.ProductoRepository;
+import com.percy.cursos.repository.VentaRepository;
+import com.percy.cursos.service.comprobante.ComprobanteFactory;
+
+@Service
+@Transactional
+public class VentaService {
+
+    private final VentaRepository ventaRepository;
+    private final PedidoRepository pedidoRepository;
+    private final PedidoService pedidoService;
+    private final MesaService mesaService;
+    private final TurnoCajaService turnoCajaService;
+    private final ComprobanteFactory comprobanteFactory;
+    private final ProductoRepository productoRepository;
+    private final AnulacionRepository anulacionRepository;
+
+    public VentaService(
+            VentaRepository ventaRepository,
+            PedidoRepository pedidoRepository,
+            PedidoService pedidoService,
+            MesaService mesaService,
+            TurnoCajaService turnoCajaService,
+            ComprobanteFactory comprobanteFactory,
+            ProductoRepository productoRepository,
+            AnulacionRepository anulacionRepository) {
+        this.ventaRepository = ventaRepository;
+        this.pedidoRepository = pedidoRepository;
+        this.pedidoService = pedidoService;
+        this.mesaService = mesaService;
+        this.turnoCajaService = turnoCajaService;
+        this.comprobanteFactory = comprobanteFactory;
+        this.productoRepository = productoRepository;
+        this.anulacionRepository = anulacionRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Venta> listarTodas() {
+        return ventaRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public Venta obtenerPorId(Integer id) {
+        return ventaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Venta no encontrada con ID: " + id));
+    }
+
+    public Pedido obtenerPreCuentaPorMesa(Integer mesaId) {
+        Pedido pedido = pedidoService.obtenerComandaActivaPorMesa(mesaId);
+        // Pasa automáticamente la mesa al estado amarillo PIDIENDO_CUENTA
+        mesaService.solicitarCuenta(mesaId);
+        return pedido;
+    }
+
+    public Venta cobrarCuenta(CobrarVentaRequest req, Usuario cajero) {
+        // 1. Validar que la caja esté abierta
+        TurnoCaja turnoActual = turnoCajaService.obtenerTurnoActual();
+
+        Pedido pedido = null;
+        BigDecimal totalAdeudado;
+
+        // 2. Determinar si es cobro de comanda de mesa o venta rápida en barra
+        if (req.getPedidoId() != null) {
+            pedido = pedidoRepository.findById(req.getPedidoId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Pedido no encontrado con ID: " + req.getPedidoId()));
+
+            if ("ANULADO".equalsIgnoreCase(pedido.getEstado())) {
+                throw new ConflictException("Esta comanda fue anulada y no puede cobrarse");
+            }
+            if ("PAGADO".equalsIgnoreCase(pedido.getEstado())) {
+                throw new ConflictException("Esta comanda ya ha sido pagada anteriormente");
+            }
+            totalAdeudado = pedido.getTotalAcumulado();
+        } else {
+            // Venta rápida directa en barra sin mesa
+            if (req.getItemsDirectos() == null || req.getItemsDirectos().isEmpty()) {
+                throw new ConflictException("Debe seleccionar al menos un producto para la venta rápida en barra");
+            }
+            CrearPedidoRequest pedidoReq = new CrearPedidoRequest();
+            pedidoReq.setMesaId(null);
+            pedidoReq.setTipoPedido("VENTA_RAPIDA");
+            pedidoReq.setItems(req.getItemsDirectos());
+            // Venta directa en mostrador: la referencia viaja al KDS para que barra sepa a quién entregar
+            String ref = req.getReferenciaCliente();
+            pedidoReq.setReferenciaCliente(ref != null && !ref.isBlank() ? ref.trim() : "Mostrador");
+            pedido = pedidoService.registrarComanda(pedidoReq, cajero);
+            totalAdeudado = pedido.getTotalAcumulado();
+        }
+
+        if (totalAdeudado == null || totalAdeudado.signum() <= 0) {
+            throw new ConflictException("La comanda no tiene consumos que cobrar");
+        }
+
+        // 3. Validar pagos defensivamente
+        if (req.getPagos() == null || req.getPagos().isEmpty()) {
+            throw new ConflictException("Debe registrar al menos un método de pago");
+        }
+
+        BigDecimal totalPagado = req.getPagos().stream()
+                .map(ItemPagoRequest::getMontoPagado)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        if (totalPagado.compareTo(totalAdeudado) != 0) {
+            throw new ConflictException("El total pagado (S/ " + totalPagado + ") no coincide con el total adeudado (S/ " + totalAdeudado + ")");
+        }
+
+        // 4. La fábrica crea el comprobante (boleta, factura o ticket) con su serie y datos del cliente validados
+        Venta venta = comprobanteFactory.crear(req.getTipoComprobante(), req, totalAdeudado);
+
+        // 5. Correlativo propio de cada serie (B001, F001, T001)
+        Integer ultimoNum = ventaRepository.findUltimoCorrelativo(venta.getSerieComprobante());
+        venta.setNumeroComprobante(String.format("%08d", ultimoNum + 1));
+        venta.setPedido(pedido);
+        venta.setUsuario(cajero);
+        venta.setFechaHoraEmision(LocalDateTime.now());
+        venta.setTotalVenta(totalAdeudado);
+
+        // Desglose fiscal (Base imponible e IGV 18%)
+        BigDecimal subtotal = totalAdeudado.divide(new BigDecimal("1.18"), 2, RoundingMode.HALF_UP);
+        BigDecimal igv = totalAdeudado.subtract(subtotal);
+        venta.setSubtotal(subtotal);
+        venta.setIgv(igv);
+
+        // 6. Copiar los ítems del pedido a DetalleVenta
+        for (DetallePedido dp : pedido.getDetalles()) {
+            DetalleVenta dv = new DetalleVenta(dp.getProducto(), dp.getCantidad(), dp.getPrecioUnitario());
+            venta.addDetalle(dv);
+        }
+
+        // 7. Registrar los pagos y acumular en el turno de caja
+        for (ItemPagoRequest pr : req.getPagos()) {
+            String metodo = pr.getMetodoPago() == null ? "" : pr.getMetodoPago().toUpperCase();
+            if (!java.util.List.of("EFECTIVO", "YAPE", "PLIN", "TARJETA").contains(metodo)) {
+                throw new ConflictException("Método de pago no válido: " + pr.getMetodoPago());
+            }
+            BigDecimal recibido = pr.getMontoRecibido();
+            BigDecimal vuelto = BigDecimal.ZERO;
+
+            if ("EFECTIVO".equalsIgnoreCase(pr.getMetodoPago())) {
+                if (recibido == null) {
+                    recibido = pr.getMontoPagado(); // Pago exacto en efectivo
+                }
+                if (recibido.compareTo(pr.getMontoPagado()) < 0) {
+                    throw new ConflictException("El efectivo recibido no puede ser menor al monto a pagar");
+                }
+                vuelto = recibido.subtract(pr.getMontoPagado());
+            }
+
+            Pago pago = new Pago(turnoActual, pr.getMetodoPago(), pr.getMontoPagado(), recibido, vuelto, pr.getReferenciaOperacion());
+            venta.addPago(pago);
+
+            // Acumular dinero en el turno activo
+            turnoCajaService.acumularVentaEnTurno(turnoActual, pr.getMetodoPago(), pr.getMontoPagado());
+        }
+
+        Venta ventaGuardada = ventaRepository.save(venta);
+
+        // 8. Cerrar la comanda y liberar la mesa si aplica
+        pedido.setEstado("PAGADO");
+        pedidoRepository.save(pedido);
+
+        if (pedido.getMesa() != null) {
+            mesaService.liberarMesaForzado(pedido.getMesa().getId());
+        }
+
+        return ventaGuardada;
+    }
+
+    /**
+     * Anula un comprobante emitido con PIN de Administrador: devuelve el stock, descuenta los pagos
+     * del turno abierto, marca la comanda como ANULADO y deja la anulación en la bitácora de auditoría.
+     * Solo se permite mientras siga abierto el turno en que se cobró (un turno cerrado ya fue arqueado).
+     */
+    public Venta anularVenta(Integer ventaId, AnularItemRequest req, String solicitante) {
+        Usuario admin = pedidoService.validarPinAdmin(req.getPinAdmin(), solicitante);
+
+        Venta venta = obtenerPorId(ventaId);
+        if ("ANULADA".equalsIgnoreCase(venta.getEstado())) {
+            throw new ConflictException("El comprobante " + venta.getComprobante() + " ya fue anulado");
+        }
+
+        TurnoCaja turnoActual = turnoCajaService.obtenerTurnoActual();
+        boolean delTurnoActual = !venta.getPagos().isEmpty() && venta.getPagos().stream()
+                .allMatch(p -> p.getTurnoCaja() != null && turnoActual.getId().equals(p.getTurnoCaja().getId()));
+        if (!delTurnoActual) {
+            throw new ConflictException("Solo se pueden anular comprobantes del turno de caja abierto; "
+                    + venta.getComprobante() + " pertenece a un turno ya cerrado");
+        }
+
+        // 1. Descontar del turno lo cobrado por cada método de pago
+        for (Pago pago : venta.getPagos()) {
+            turnoCajaService.revertirVentaEnTurno(turnoActual, pago.getMetodoPago(), pago.getMontoPagado());
+        }
+
+        // 2. Devolver el stock vendido
+        for (DetalleVenta dv : venta.getDetalles()) {
+            Producto producto = dv.getProducto();
+            producto.setStockActual(producto.getStockActual() + dv.getCantidad());
+            if (producto.getStockActual() > 0) {
+                producto.setDisponible(true);
+            }
+            productoRepository.save(producto);
+        }
+
+        // 3. La comanda deja de estar pagada; lo que no se entregó sale de la pantalla de barra/cocina
+        Pedido pedido = venta.getPedido();
+        if (pedido != null) {
+            for (DetallePedido dp : pedido.getDetalles()) {
+                if (!"ENTREGADO".equalsIgnoreCase(dp.getEstadoPreparacion())) {
+                    dp.setEstadoPreparacion("ANULADO");
+                }
+            }
+            pedido.setEstado("ANULADO");
+            pedidoRepository.save(pedido);
+        }
+
+        // 4. Bitácora de auditoría (pestaña Anulaciones de Personal)
+        Anulacion registro = new Anulacion("VENTA", pedido != null ? pedido.getId() : 0, null, null,
+                venta.getTotalVenta(), req.getMotivo().trim(), admin, pedidoService.usuarioSolicitante(solicitante));
+        registro.setComprobante(venta.getComprobante());
+        anulacionRepository.save(registro);
+
+        // 5. El comprobante queda ANULADA con su motivo (no se borra: se conserva el correlativo)
+        venta.setEstado("ANULADA");
+        venta.setMotivoAnulacion(req.getMotivo().trim());
+        venta.setFechaHoraAnulacion(LocalDateTime.now());
+        venta.setAnuladaPor(admin);
+        return ventaRepository.save(venta);
+    }
+}

@@ -1,0 +1,23 @@
+# Credenciales, llaves y variables sensibles (NUNCA versionar)
+.env
+*.env.local
+*.pem
+*.key
+
+# Bases de datos locales y respaldos
+*.db
+*.sqlite
+*.sqlite3
+backup_bd_docker/
+backend/data/
+
+# Artefactos de compilación y dependencias
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Comprimidos y logs
+*.zip
+*.tar.gz
+*.log

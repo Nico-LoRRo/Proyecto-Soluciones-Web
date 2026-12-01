@@ -1,0 +1,365 @@
+package com.percy.cursos.service;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.percy.cursos.dto.AnularItemRequest;
+import com.percy.cursos.dto.CrearPedidoRequest;
+import com.percy.cursos.dto.ItemPedidoRequest;
+import com.percy.cursos.exception.ConflictException;
+import com.percy.cursos.exception.ResourceNotFoundException;
+import com.percy.cursos.exception.TooManyAttemptsException;
+import com.percy.cursos.security.LoginAttemptService;
+import com.percy.cursos.model.Anulacion;
+import com.percy.cursos.model.DetallePedido;
+import com.percy.cursos.model.Mesa;
+import com.percy.cursos.model.Pedido;
+import com.percy.cursos.model.Producto;
+import com.percy.cursos.model.Usuario;
+import com.percy.cursos.repository.AnulacionRepository;
+import com.percy.cursos.repository.DetallePedidoRepository;
+import com.percy.cursos.repository.MesaRepository;
+import com.percy.cursos.repository.PedidoRepository;
+import com.percy.cursos.repository.ProductoRepository;
+import com.percy.cursos.repository.UsuarioRepository;
+
+@Service
+@Transactional
+public class PedidoService {
+
+    private final PedidoRepository pedidoRepository;
+    private final DetallePedidoRepository detallePedidoRepository;
+    private final MesaRepository mesaRepository;
+    private final ProductoRepository productoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final LoginAttemptService loginAttempts;
+    private final AnulacionRepository anulacionRepository;
+
+    public PedidoService(
+            PedidoRepository pedidoRepository,
+            DetallePedidoRepository detallePedidoRepository,
+            MesaRepository mesaRepository,
+            ProductoRepository productoRepository,
+            UsuarioRepository usuarioRepository,
+            LoginAttemptService loginAttempts,
+            AnulacionRepository anulacionRepository) {
+        this.loginAttempts = loginAttempts;
+        this.anulacionRepository = anulacionRepository;
+        this.pedidoRepository = pedidoRepository;
+        this.detallePedidoRepository = detallePedidoRepository;
+        this.mesaRepository = mesaRepository;
+        this.productoRepository = productoRepository;
+        this.usuarioRepository = usuarioRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Pedido> listarTodos() {
+        return pedidoRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public Pedido obtenerPorId(Integer id) {
+        return pedidoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pedido no encontrado con ID: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public Pedido obtenerComandaActivaPorMesa(Integer mesaId) {
+        return pedidoRepository.findActivoPorMesa(mesaId)
+                .orElseThrow(() -> new ResourceNotFoundException("No hay comanda activa para la mesa ID: " + mesaId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<DetallePedido> obtenerColaBarraFifo() {
+        List<DetallePedido> cola = new java.util.ArrayList<>(detallePedidoRepository.findColaBarraFifo());
+        cola.addAll(detallePedidoRepository.findListosRecientes(LocalDateTime.now().minusHours(2)));
+        cola.sort(java.util.Comparator.comparing(DetallePedido::getFechaHoraEnvio));
+        return cola;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Pedido> listarVentasRapidasPendientes() {
+        return pedidoRepository.findVentasRapidasPendientes();
+    }
+
+    public Pedido registrarComanda(CrearPedidoRequest req, Usuario usuario) {
+        Pedido pedido;
+
+        if (req.getMesaId() != null) {
+            Mesa mesa = mesaRepository.findById(req.getMesaId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Mesa no encontrada con ID: " + req.getMesaId()));
+
+            pedido = pedidoRepository.findActivoPorMesa(mesa.getId()).orElse(null);
+
+            if (pedido == null) {
+                pedido = new Pedido();
+                pedido.setMesa(mesa);
+                pedido.setUsuario(usuario);
+                pedido.setTipoPedido("MESA");
+                pedido.setEstado("PENDIENTE");
+                pedido.setNumeroComensales(req.getNumeroComensales() != null ? req.getNumeroComensales() : 1);
+                pedido.setFechaHoraApertura(LocalDateTime.now());
+
+                mesa.setEstado("OCUPADA");
+                mesaRepository.save(mesa);
+            } else if ("PIDIENDO_CUENTA".equalsIgnoreCase(mesa.getEstado())) {
+                // Nueva ronda tras pedir la cuenta: la pre-cuenta quedó desactualizada, la mesa vuelve a OCUPADA
+                mesa.setEstado("OCUPADA");
+                mesaRepository.save(mesa);
+            }
+        } else {
+            pedido = new Pedido();
+            pedido.setMesa(null);
+            pedido.setUsuario(usuario);
+            pedido.setTipoPedido("VENTA_RAPIDA");
+            pedido.setEstado("PENDIENTE");
+            pedido.setNumeroComensales(1);
+            pedido.setFechaHoraApertura(LocalDateTime.now());
+            // Pedido sin mesa: referencia del cliente para KDS y Caja (en blanco queda null)
+            pedido.setReferenciaCliente(limpiarTexto(req.getReferenciaCliente()));
+        }
+
+        for (ItemPedidoRequest itemReq : req.getItems()) {
+            Producto producto = productoRepository.findById(itemReq.getProductoId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado con ID: " + itemReq.getProductoId()));
+
+            if (!Boolean.TRUE.equals(producto.getDisponible())) {
+                throw new ConflictException("El producto '" + producto.getNombre() + "' está marcado como agotado en barra");
+            }
+            if (producto.getStockActual() < itemReq.getCantidad()) {
+                throw new ConflictException("Stock insuficiente para '" + producto.getNombre() + "'. Stock actual: " + producto.getStockActual());
+            }
+
+            producto.setStockActual(producto.getStockActual() - itemReq.getCantidad());
+            if (producto.getStockActual() == 0) {
+                producto.setDisponible(false);
+            }
+            productoRepository.save(producto);
+
+            BigDecimal precioUnit = producto.getPrecioVenta();
+            BigDecimal subtotal = precioUnit.multiply(BigDecimal.valueOf(itemReq.getCantidad()));
+
+            DetallePedido detalle = new DetallePedido();
+            detalle.setProducto(producto);
+            detalle.setCantidad(itemReq.getCantidad());
+            detalle.setPrecioUnitario(precioUnit);
+            detalle.setSubtotal(subtotal);
+            detalle.setNotasPreparacion(itemReq.getNotasPreparacion());
+            detalle.setEstadoPreparacion("PENDIENTE");
+            detalle.setFechaHoraEnvio(LocalDateTime.now());
+
+            pedido.addDetalle(detalle);
+        }
+
+        // Una comanda LISTO que recibe otra ronda vuelve a estar en preparación
+        sincronizarEstadoPedido(pedido);
+        return pedidoRepository.save(pedido);
+    }
+
+    private static final Set<String> ESTADOS_PREPARACION = Set.of("PENDIENTE", "EN_PREPARACION", "LISTO", "ENTREGADO");
+    private static final Set<String> LISTO_O_ENTREGADO = Set.of("LISTO", "ENTREGADO");
+    private static final Set<String> AVANZADOS = Set.of("EN_PREPARACION", "LISTO", "ENTREGADO");
+
+    private String limpiarTexto(String texto) {
+        return (texto != null && !texto.isBlank()) ? texto.trim() : null;
+    }
+
+    // Deriva el estado de la comanda del avance de sus ítems (no toca comandas PAGADO/ANULADO):
+    // todos ENTREGADO -> ENTREGADO; todos LISTO/ENTREGADO -> LISTO; alguno avanzado -> EN_PREPARACION; si no -> PENDIENTE
+    private void sincronizarEstadoPedido(Pedido pedido) {
+        if (pedido == null || "PAGADO".equalsIgnoreCase(pedido.getEstado()) || "ANULADO".equalsIgnoreCase(pedido.getEstado())) {
+            return;
+        }
+        List<DetallePedido> detalles = pedido.getDetalles();
+        boolean hayItems = !detalles.isEmpty();
+        if (hayItems && detalles.stream().allMatch(d -> "ENTREGADO".equals(d.getEstadoPreparacion()))) {
+            pedido.setEstado("ENTREGADO");
+        } else if (hayItems && detalles.stream().allMatch(d -> LISTO_O_ENTREGADO.contains(d.getEstadoPreparacion()))) {
+            pedido.setEstado("LISTO");
+        } else if (detalles.stream().anyMatch(d -> AVANZADOS.contains(d.getEstadoPreparacion()))) {
+            pedido.setEstado("EN_PREPARACION");
+        } else {
+            pedido.setEstado("PENDIENTE");
+        }
+    }
+
+    private void validarNoAnulado(DetallePedido detalle) {
+        Pedido padre = detalle.getPedido();
+        if ("ANULADO".equalsIgnoreCase(detalle.getEstadoPreparacion())
+                || (padre != null && "ANULADO".equalsIgnoreCase(padre.getEstado()))) {
+            throw new ConflictException("No se puede modificar un ítem anulado o de una comanda anulada");
+        }
+    }
+
+    public DetallePedido cambiarEstadoPreparacion(Integer detalleId, String nuevoEstado) {
+        DetallePedido detalle = detallePedidoRepository.findById(detalleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ítem de pedido no encontrado con ID: " + detalleId));
+
+        if (nuevoEstado == null || !ESTADOS_PREPARACION.contains(nuevoEstado)) {
+            throw new ConflictException("Estado de preparación no válido: " + nuevoEstado);
+        }
+        validarNoAnulado(detalle);
+        // ENTREGADO sigue la misma regla que el endpoint de despacho (solo desde LISTO)
+        if ("ENTREGADO".equals(nuevoEstado)) {
+            return marcarEntregado(detalleId);
+        }
+        detalle.setEstadoPreparacion(nuevoEstado);
+        DetallePedido guardado = detallePedidoRepository.save(detalle);
+
+        // Sincroniza el estado del pedido padre con el avance de sus ítems en barra
+        Pedido padre = detalle.getPedido();
+        if (padre != null && !"PAGADO".equalsIgnoreCase(padre.getEstado()) && !"ANULADO".equalsIgnoreCase(padre.getEstado())) {
+            sincronizarEstadoPedido(padre);
+            pedidoRepository.save(padre);
+        }
+        return guardado;
+    }
+
+    // Despacho de un ítem: LISTO -> ENTREGADO (sale de la cola activa del KDS). Idempotente si ya estaba ENTREGADO.
+    public DetallePedido marcarEntregado(Integer detalleId) {
+        DetallePedido detalle = detallePedidoRepository.findById(detalleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ítem de pedido no encontrado con ID: " + detalleId));
+        if ("ENTREGADO".equals(detalle.getEstadoPreparacion())) {
+            return detalle; // doble toque desde la tablet: no es un error
+        }
+        validarNoAnulado(detalle);
+        if (!"LISTO".equals(detalle.getEstadoPreparacion())) {
+            throw new ConflictException("Solo se pueden entregar ítems que ya estén marcados como LISTO en barra/cocina");
+        }
+        detalle.setEstadoPreparacion("ENTREGADO");
+        DetallePedido guardado = detallePedidoRepository.save(detalle);
+
+        Pedido padre = detalle.getPedido();
+        if (padre != null) {
+            sincronizarEstadoPedido(padre);
+            pedidoRepository.save(padre);
+        }
+        return guardado;
+    }
+
+    // Entrega en bloque de todos los ítems LISTO de una comanda
+    public Pedido entregarTodosListos(Integer pedidoId) {
+        Pedido pedido = obtenerPorId(pedidoId);
+        if ("ANULADO".equalsIgnoreCase(pedido.getEstado())) {
+            throw new ConflictException("No se puede entregar una comanda anulada");
+        }
+        int entregados = 0;
+        for (DetallePedido d : pedido.getDetalles()) {
+            if ("LISTO".equals(d.getEstadoPreparacion())) {
+                d.setEstadoPreparacion("ENTREGADO");
+                entregados++;
+            }
+        }
+        if (entregados == 0) {
+            throw new ConflictException("No hay ítems listos pendientes de entrega en esta comanda");
+        }
+        sincronizarEstadoPedido(pedido);
+        return pedidoRepository.save(pedido);
+    }
+
+    // Comandas activas (sin pagar ni anular) de todas las mesas en una sola consulta (evita N+1 desde /mesas)
+    @Transactional(readOnly = true)
+    public List<Pedido> listarActivosEnMesas() {
+        return pedidoRepository.findActivosEnMesas();
+    }
+
+    // Valida el PIN de supervisor con límite de intentos por usuario solicitante (evita fuerza bruta de 10.000 PINes).
+    // Todos los fallos devuelven el mismo mensaje para no revelar a qué empleado pertenece un PIN.
+    // Valida el PIN de un Administrador activo con bloqueo por intentos (también lo usa la anulación de ventas)
+    public Usuario validarPinAdmin(String pin, String solicitante) {
+        String clave = "pin_admin_" + solicitante;
+        if (loginAttempts.estaBloqueado(clave)) {
+            throw new TooManyAttemptsException("Demasiados PIN de administrador incorrectos. Intenta de nuevo más tarde");
+        }
+        Usuario admin = usuarioRepository.findByPin(pin).orElse(null);
+        boolean valido = admin != null
+                && "ROLE_ADMIN".equalsIgnoreCase(admin.getRol())
+                && Boolean.TRUE.equals(admin.getActivo());
+        if (!valido) {
+            loginAttempts.registrarFallo(clave);
+            throw new BadCredentialsException("PIN de administrador incorrecto");
+        }
+        loginAttempts.registrarExito(clave);
+        return admin;
+    }
+
+    public Usuario usuarioSolicitante(String username) {
+        return usuarioRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario autenticado no encontrado: " + username));
+    }
+
+    public void anularItem(Integer detalleId, AnularItemRequest req, String solicitante) {
+        Usuario admin = validarPinAdmin(req.getPinAdmin(), solicitante);
+
+        DetallePedido detalle = detallePedidoRepository.findById(detalleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Ítem no encontrado con ID: " + detalleId));
+
+        Pedido pedido = detalle.getPedido();
+        if ("PAGADO".equalsIgnoreCase(pedido.getEstado()) || "ANULADO".equalsIgnoreCase(pedido.getEstado())) {
+            throw new ConflictException("No se puede anular un ítem de una comanda " + pedido.getEstado());
+        }
+
+        Producto producto = detalle.getProducto();
+        producto.setStockActual(producto.getStockActual() + detalle.getCantidad());
+        if (producto.getStockActual() > 0) {
+            producto.setDisponible(true);
+        }
+        productoRepository.save(producto);
+
+        // Bitácora: el ítem se elimina de la comanda, así que aquí queda el motivo, el monto y quién autorizó
+        anulacionRepository.save(new Anulacion("ITEM", pedido.getId(), producto, detalle.getCantidad(),
+                detalle.getSubtotal(), req.getMotivo().trim(), admin, usuarioSolicitante(solicitante)));
+
+        detalle.setEstadoPreparacion("ANULADO");
+        pedido.removeDetalle(detalle);
+        sincronizarEstadoPedido(pedido);
+        if (pedido.getDetalles().isEmpty()) {
+            pedido.setEstado("ANULADO");
+            if (pedido.getMesa() != null) {
+                Mesa mesaVacia = pedido.getMesa();
+                mesaVacia.setEstado("LIBRE");
+                mesaRepository.save(mesaVacia);
+            }
+        }
+        pedidoRepository.save(pedido);
+    }
+
+    public void cancelarComandaCompleta(Integer pedidoId, AnularItemRequest req, String solicitante) {
+        Usuario admin = validarPinAdmin(req.getPinAdmin(), solicitante);
+
+        Pedido pedido = obtenerPorId(pedidoId);
+        if ("PAGADO".equalsIgnoreCase(pedido.getEstado())) {
+            throw new ConflictException("No se puede cancelar una comanda que ya fue pagada");
+        }
+        // Evita devolver stock dos veces y liberar una mesa que ya tiene otra comanda activa
+        if ("ANULADO".equalsIgnoreCase(pedido.getEstado())) {
+            throw new ConflictException("Esta comanda ya fue cancelada anteriormente");
+        }
+
+        // Restaurar stock de todos los ítems ordenados y marcarlos como ANULADO en barra
+        for (DetallePedido dp : pedido.getDetalles()) {
+            dp.setEstadoPreparacion("ANULADO");
+            Producto p = dp.getProducto();
+            p.setStockActual(p.getStockActual() + dp.getCantidad());
+            if (p.getStockActual() > 0) p.setDisponible(true);
+            productoRepository.save(p);
+        }
+
+        anulacionRepository.save(new Anulacion("COMANDA", pedido.getId(), null, null,
+                pedido.getTotalAcumulado(), req.getMotivo().trim(), admin, usuarioSolicitante(solicitante)));
+
+        pedido.setEstado("ANULADO");
+        pedidoRepository.save(pedido);
+
+        // Liberar la mesa físicamente
+        if (pedido.getMesa() != null) {
+            Mesa mesa = pedido.getMesa();
+            mesa.setEstado("LIBRE");
+            mesaRepository.save(mesa);
+        }
+    }
+}

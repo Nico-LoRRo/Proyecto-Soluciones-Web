@@ -1,0 +1,104 @@
+import { Component, computed, effect, HostListener, inject, OnDestroy, OnInit, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
+import { AuthService } from './services/auth.service';
+import { NotificacionService } from './services/notificacion.service';
+import { TemaService } from './services/tema.service';
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  templateUrl: './app.html',
+  styleUrl: './app.css',
+})
+export class App implements OnInit, OnDestroy {
+  protected auth = inject(AuthService);
+  protected notif = inject(NotificacionService);
+  protected tema = inject(TemaService);
+  private router = inject(Router);
+
+  // URL actual: en /login se oculta la barra superior y el marco de <main>
+  private urlActual = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects)
+    ),
+    { initialValue: this.router.url }
+  );
+  esLogin = computed(() => (this.urlActual() ?? '').startsWith('/login'));
+
+  // Menú lateral como cajón en celular: se cierra al navegar y bloquea el scroll de fondo mientras está abierto
+  menuAbierto = signal<boolean>(false);
+
+  constructor() {
+    effect(() => {
+      this.urlActual();
+      untracked(() => this.menuAbierto.set(false));
+    });
+    effect(() => document.body.classList.toggle('menu-abierto', this.menuAbierto()));
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarMenu(): void {
+    this.menuAbierto.set(false);
+  }
+
+  // Reloj digital en vivo para el personal del bar
+  horaActual = signal<string>(this.obtenerHora());
+  private relojTimer?: ReturnType<typeof setInterval>;
+
+  ngOnInit(): void {
+    this.relojTimer = setInterval(() => {
+      this.horaActual.set(this.obtenerHora());
+    }, 1000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.relojTimer) {
+      clearInterval(this.relojTimer);
+    }
+  }
+
+  private obtenerHora(): string {
+    const ahora = new Date();
+    return ahora.toLocaleTimeString('es-PE', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  obtenerRolNombre(rol: string | null | undefined): string {
+    switch (rol) {
+      case 'ROLE_ADMIN':
+        return 'Administrador';
+      case 'ROLE_MESERO':
+        return 'Mesero';
+      case 'ROLE_BARTENDER':
+        return 'Bartender';
+      case 'ROLE_CAJERO':
+        return 'Cajero';
+      default:
+        return 'Personal';
+    }
+  }
+
+  obtenerRolIcono(rol: string | null | undefined): string {
+    switch (rol) {
+      case 'ROLE_ADMIN':
+        return '🛡️';
+      case 'ROLE_MESERO':
+        return '👔';
+      case 'ROLE_BARTENDER':
+        return '🍸';
+      case 'ROLE_CAJERO':
+        return '💳';
+      default:
+        return '👤';
+    }
+  }
+
+  // Cierra sesión y regresa al login
+  salir(): void {
+    this.auth.logout();
+    this.notif.limpiar();
+    this.router.navigate(['/login']);
+  }
+}

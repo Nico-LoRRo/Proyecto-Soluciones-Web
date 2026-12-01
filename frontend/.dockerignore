@@ -1,0 +1,8 @@
+node_modules/
+.angular/
+.vscode/
+.git/
+*.log
+.DS_Store
+src/
+dist/frontend09/

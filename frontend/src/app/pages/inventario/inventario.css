@@ -1,0 +1,246 @@
+.inventario-contenedor {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.inventario-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.inventario-cabecera h2 { margin: 0; }
+
+.inventario-subtitulo {
+  color: var(--texto-secundario);
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+}
+
+.sub-alerta { color: var(--color-peligro-texto); font-weight: 600; }
+
+.inventario-acciones {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Alerta de stock crítico: tarjeta blush suave */
+.alerta-stock-critico {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  background: var(--color-peligro-suave);
+  border: 1px solid var(--color-peligro-borde);
+  border-radius: var(--radio-lg);
+  padding: 1rem 1.25rem;
+}
+
+.alerta-icono {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--bg-superficie);
+  box-shadow: var(--sombra-sm);
+  font-size: 1.5rem;
+  animation: pulso 1.5s infinite;
+}
+
+.alerta-contenido {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: var(--color-peligro-texto);
+}
+
+.alerta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+a.chip-alerta { text-decoration: none; }
+a.chip-alerta:hover { border-color: var(--color-peligro); }
+
+.chip-alerta {
+  background: var(--bg-superficie);
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--radio-full);
+  font-size: 0.82rem;
+  border: 1px solid var(--color-peligro-borde);
+  color: var(--color-peligro-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pestañas: barra segmentada */
+.pestanas-inventario {
+  display: flex;
+  gap: 0.35rem;
+  background: var(--bg-superficie);
+  padding: 0.35rem;
+  border-radius: 14px;
+  border: 1px solid var(--color-borde-suave);
+  box-shadow: var(--sombra-sm);
+  flex-wrap: wrap;
+}
+
+.pestanas-inventario .tab-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  padding: 0.55rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  background: transparent;
+  color: var(--texto-secundario);
+  border-radius: 10px;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.pestanas-inventario .tab-btn:hover {
+  background: var(--bg-destacado);
+  color: var(--texto-principal);
+}
+
+/* Pestaña activa (según la URL): cápsula carbón */
+.pestanas-inventario .tab-btn.activo {
+  background: var(--color-ink);
+  color: var(--texto-sobre-ink);
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.15);
+}
+
+.pestanas-inventario .tab-btn:focus-visible {
+  outline: 2px solid var(--color-primario);
+  outline-offset: 2px;
+}
+
+/* Secciones de contenido */
+.seccion-stock, .seccion-compras, .seccion-mermas, .seccion-proveedores {
+  background: var(--bg-superficie);
+  border: 1px solid var(--color-borde-suave);
+  border-radius: var(--radio-lg);
+  padding: 1.35rem;
+  box-shadow: var(--sombra-sm);
+}
+
+.buscador-stock { margin-bottom: 1rem; }
+
+.buscador-stock label {
+  margin: 0 0 0.25rem;
+  font-size: 0.85rem;
+}
+
+.tabla-inventario { box-shadow: none; }
+
+.tabla-inventario th,
+.tabla-inventario td { padding: 0.75rem 1rem; }
+
+.tabla-inventario td { font-size: 0.9rem; }
+
+.fila-alerta { background: var(--color-peligro-suave) !important; }
+
+.stock-valor { font-weight: 700; }
+
+.texto-peligro {
+  color: var(--color-peligro);
+  font-size: 1rem;
+}
+
+.lista-detalles-compra {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+  color: var(--texto-secundario);
+}
+
+.fila-compra-item {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  align-items: center;
+}
+
+.fila-compra-item select,
+.fila-compra-item input { margin: 0; }
+
+.compra-producto {
+  flex: 2;
+  min-width: 0;
+}
+
+.compra-cantidad { flex: 0 0 84px; }
+.compra-costo { flex: 0 0 104px; }
+
+.nuevo-stock-previsto {
+  background: var(--bg-destacado);
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  margin-top: 1rem;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sin-registros {
+  text-align: center;
+  padding: 3rem;
+  color: var(--texto-secundario);
+}
+
+.proveedor-barra-top {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1rem;
+}
+
+/* Categorías: estación del KDS y filas inactivas */
+.badge-estacion {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radio-full);
+  background: var(--color-info-suave);
+  color: var(--color-info-texto);
+}
+
+.badge-estacion.badge-cocina {
+  background: var(--color-aviso-suave);
+  color: var(--color-aviso-texto);
+}
+
+.fila-inactiva td { color: var(--texto-atenuado); }
+
+.ayuda-campo {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--texto-secundario);
+}
+
+/* Botones de acción por fila con separación uniforme */
+.acciones-celda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* Formularios de dos columnas en los modales */
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (max-width: 480px) {
+  .form-grid-2 { grid-template-columns: 1fr; }
+}
+
+

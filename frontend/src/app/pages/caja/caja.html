@@ -1,0 +1,589 @@
+<div class="caja-contenedor">
+  <!-- Cabecera de Control de Caja -->
+  <div class="caja-cabecera">
+    <div>
+      <h2>Punto de Venta y Control de Caja</h2>
+      <p class="caja-subtitulo">
+        @if (cajaAbierta() && turno(); as t) {
+          Turno #{{ t.id }} abierto desde las {{ t.fechaApertura | date:'HH:mm' }} · {{ t.usuario.nombreCompleto || t.usuario.username }}
+        } @else {
+          Abre un turno para empezar a cobrar
+        }
+      </p>
+    </div>
+
+    <div class="caja-estado-acciones">
+      @if (cajaAbierta()) {
+        <span class="pulso-en-vivo" title="Cuentas y ventas se sincronizan solas cada 10 segundos">● En Vivo (10s)</span>
+        <span class="badge badge-libre">● Turno Abierto</span>
+        <button type="button" class="btn btn-peligro btn-sm" (click)="abrirCierre()">
+          🔒 Cerrar Turno (Arqueo Ciego)
+        </button>
+      } @else {
+        <span class="badge badge-ocupada">● Caja Cerrada</span>
+        <button type="button" class="btn btn-exito btn-sm" (click)="modalApertura.set(true)">
+          🔓 Abrir Turno de Caja
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Resumen de Balance del Turno -->
+  @if (turno(); as t) {
+    <div class="balance-grid">
+      <div class="tarjeta-balance">
+        <span class="balance-titulo">Fondo Inicial</span>
+        <span class="balance-monto">S/ {{ t.fondoInicial.toFixed(2) }}</span>
+        <span class="balance-sub">Efectivo inicial en caja</span>
+      </div>
+      <div class="tarjeta-balance balance-efectivo">
+        <span class="balance-titulo">Efectivo Sistema</span>
+        <span class="balance-monto">{{ t.totalEfectivoSistema != null ? 'S/ ' + t.totalEfectivoSistema.toFixed(2) : 'Oculto (arqueo ciego)' }}</span>
+        <span class="balance-sub">Total cobrado en efectivo</span>
+      </div>
+      <div class="tarjeta-balance balance-yape">
+        <span class="balance-titulo">Yape / Plin</span>
+        <span class="balance-monto">{{ t.totalYapeSistema != null ? 'S/ ' + t.totalYapeSistema.toFixed(2) : 'Oculto (arqueo ciego)' }}</span>
+        <span class="balance-sub">Transferencias digitales</span>
+      </div>
+      <div class="tarjeta-balance balance-tarjeta">
+        <span class="balance-titulo">Tarjetas (POS)</span>
+        <span class="balance-monto">{{ t.totalTarjetaSistema != null ? 'S/ ' + t.totalTarjetaSistema.toFixed(2) : 'Oculto (arqueo ciego)' }}</span>
+        <span class="balance-sub">Visa / Mastercard</span>
+      </div>
+    </div>
+  }
+
+  <!-- Resultado del último arqueo ciego (turno cerrado) -->
+  @if (turno(); as tc) {
+    @if (tc.estado === 'CERRADO') {
+      <div class="balance-grid">
+        <div class="tarjeta-balance">
+          <span class="balance-titulo">Efectivo Contado</span>
+          <span class="balance-monto">S/ {{ (tc.conteoEfectivoCiego ?? 0).toFixed(2) }}</span>
+          <span class="balance-sub">Arqueo ciego del cajero</span>
+        </div>
+        <div class="tarjeta-balance">
+          <span class="balance-titulo">Diferencia</span>
+          <span class="balance-monto">S/ {{ (tc.diferencia ?? 0).toFixed(2) }}</span>
+          <span class="balance-sub">{{ (tc.diferencia ?? 0) === 0 ? 'Cuadre exacto' : ((tc.diferencia ?? 0) > 0 ? 'Sobrante' : 'Faltante') }}</span>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Si la caja está cerrada, bloquear operaciones -->
+  @if (!cajaAbierta()) {
+    <div class="caja-bloqueada-banner">
+      <span class="icono-bloqueo">🔒</span>
+      <h3>La caja se encuentra cerrada</h3>
+      <p>Debes realizar la apertura con el fondo inicial en sencillo para registrar ventas y cobros.</p>
+      <button type="button" class="btn btn-exito" (click)="modalApertura.set(true)">
+        Abrir Caja Ahora
+      </button>
+    </div>
+  } @else {
+    <!-- Selector de modo del punto de venta -->
+    <div class="selector-modo-pos" role="tablist" aria-label="Modo de cobro">
+      <button type="button" role="tab" class="modo-pos-btn" [class.activo]="modoPos() === 'CUENTA'"
+              [attr.aria-selected]="modoPos() === 'CUENTA'" (click)="cambiarModo('CUENTA')">
+        🪑 Cobrar Mesa / Comanda
+      </button>
+      <button type="button" role="tab" class="modo-pos-btn" [class.activo]="modoPos() === 'MOSTRADOR'"
+              [attr.aria-selected]="modoPos() === 'MOSTRADOR'" (click)="cambiarModo('MOSTRADOR')">
+        ⚡ Venta Directa en Mostrador
+      </button>
+    </div>
+
+    <!-- ZONA OPERATIVA POS -->
+    <div class="pos-layout">
+      @if (modoPos() === 'MOSTRADOR') {
+      <!-- Columna 1 (Mostrador): catálogo y carrito -->
+      <div class="panel-precuenta panel-mostrador">
+        <h3>1. Productos de la Venta</h3>
+
+        <label for="refMostrador">Nombre / Referencia (para Barra):</label>
+        <input id="refMostrador" type="text" maxlength="80" placeholder="Ej. Cliente Barra / Para llevar"
+               [ngModel]="refMostrador()" (ngModelChange)="refMostrador.set($event)" />
+
+        <input type="search" class="buscador-mostrador" placeholder="🔎 Buscar producto..." aria-label="Buscar producto"
+               [ngModel]="busquedaMostrador()" (ngModelChange)="busquedaMostrador.set($event)" />
+
+        <div class="chips-mostrador">
+          <button type="button" class="chip-mostrador" [class.activo]="categoriaMostrador() === null" (click)="categoriaMostrador.set(null)">Todas</button>
+          @for (c of categoriasActivas(); track c.id) {
+            <button type="button" class="chip-mostrador" [class.activo]="categoriaMostrador() === c.id" (click)="categoriaMostrador.set(c.id)">
+              {{ c.estacion === 'COCINA' ? '🍔' : '🍸' }} {{ c.nombre }}
+            </button>
+          }
+        </div>
+
+        <div class="grid-mostrador">
+          @for (p of productosMostrador(); track p.id) {
+            <button type="button" class="prod-mostrador" (click)="agregarMostrador(p)" [title]="'Agregar ' + p.nombre">
+              <span class="prod-mostrador-nombre">{{ p.nombre }}</span>
+              <span class="prod-mostrador-pie">
+                <strong>S/ {{ p.precioVenta.toFixed(2) }}</strong>
+                <span [class.stock-bajo-mostrador]="p.stockActual <= p.stockMinimo">Stock {{ p.stockActual }}</span>
+              </span>
+            </button>
+          } @empty {
+            <p class="sin-precuenta">No hay productos disponibles con ese filtro.</p>
+          }
+        </div>
+
+        <div class="carrito-mostrador">
+          @for (i of carritoMostrador(); track i.producto.id) {
+            <div class="item-mostrador">
+              <div class="item-mostrador-datos">
+                <strong>{{ i.producto.nombre }}</strong>
+                <input type="text" class="item-mostrador-notas" placeholder="Nota (opcional)" [attr.aria-label]="'Nota para ' + i.producto.nombre"
+                       [ngModel]="i.notas" (ngModelChange)="notasMostrador(i.producto.id, $event)" />
+              </div>
+              <div class="item-mostrador-controles">
+                <button type="button" class="btn-qty-m" (click)="modificarMostrador(i.producto.id, -1)" aria-label="Quitar uno">-</button>
+                <span>{{ i.cantidad }}</span>
+                <button type="button" class="btn-qty-m" (click)="modificarMostrador(i.producto.id, 1)" aria-label="Agregar uno">+</button>
+                <span class="item-mostrador-subtotal">S/ {{ (i.cantidad * i.producto.precioVenta).toFixed(2) }}</span>
+                <button type="button" class="btn-quitar-m" (click)="quitarMostrador(i.producto.id)" aria-label="Quitar producto">×</button>
+              </div>
+            </div>
+          } @empty {
+            <p class="sin-precuenta">Toca un producto para agregarlo a la venta.</p>
+          }
+          @if (carritoMostrador().length > 0) {
+            <div class="renglon-totales total-resaltado">
+              <span>TOTAL ({{ unidadesMostrador() }} und.):</span>
+              <strong>S/ {{ totalMostrador().toFixed(2) }}</strong>
+            </div>
+          }
+        </div>
+      </div>
+      } @else {
+      <!-- Columna 1 (Cuenta): Selección de Mesa y Pre-Cuenta -->
+      <div class="panel-precuenta">
+        <h3>1. Seleccionar Cuenta para Cobro</h3>
+
+        <div class="campo-mesa-select">
+          <label for="selectMesaCobro">Cuenta a liquidar (mesa o venta rápida):</label>
+          <select
+            id="selectMesaCobro"
+            [ngModel]="seleccion()"
+            (ngModelChange)="seleccionar($event)">
+            <option [ngValue]="null">-- Selecciona una cuenta --</option>
+            @for (m of mesas(); track m.id) {
+              @if (m.estado === 'OCUPADA' || m.estado === 'PIDIENDO_CUENTA') {
+                <option [ngValue]="'M:' + m.id">
+                  {{ m.numeroMesa }} ({{ m.estado === 'PIDIENDO_CUENTA' ? 'Pidiendo Cuenta' : 'Ocupada' }})
+                </option>
+              }
+            }
+            @for (vr of ventasRapidas(); track vr.id) {
+              <option [ngValue]="'V:' + vr.id">⚡ Venta Rápida #{{ vr.id }}{{ vr.referenciaCliente ? ' · ' + vr.referenciaCliente : '' }} (S/ {{ vr.totalAcumulado.toFixed(2) }})</option>
+            }
+          </select>
+        </div>
+
+        @if (cargandoPreCuenta()) {
+          <p class="cargando-texto">Cargando pre-cuenta...</p>
+        } @else if (preCuenta(); as pc) {
+          <div class="precuenta-detalle">
+            <div class="precuenta-header">
+              <span>Comanda #{{ pc.id }}{{ pc.referenciaCliente ? ' · ' + pc.referenciaCliente : '' }}</span>
+              <span>Comensales: {{ pc.numeroComensales }}</span>
+            </div>
+
+            @if (itemsEnColaCobro().length > 0) {
+              <div class="alerta-cobro alerta-cobro-preparacion" role="status">
+                ⚠️ Hay {{ itemsEnColaCobro().length }} producto(s) aún en preparación en barra/cocina.
+              </div>
+            }
+            @if (itemsListosSinEntregarCobro().length > 0) {
+              <div class="alerta-cobro alerta-cobro-listos" role="status">
+                ℹ️ Hay {{ itemsListosSinEntregarCobro().length }} producto(s) listos esperando ser entregados.
+              </div>
+            }
+
+            <table class="tabla-precuenta">
+              <thead>
+                <tr>
+                  <th>Cant.</th>
+                  <th>Descripción</th>
+                  <th>Estado</th>
+                  <th>Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of pc.detalles; track d.id) {
+                  <tr>
+                    <td><strong>{{ d.cantidad }}x</strong></td>
+                    <td>{{ d.producto.nombre }}</td>
+                    <td><span class="estado-item" [ngClass]="'estado-item-' + d.estadoPreparacion.toLowerCase()">{{ etiquetaEstado(d.estadoPreparacion) }}</span></td>
+                    <td>S/ {{ d.subtotal.toFixed(2) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+
+            <div class="totales-precuenta">
+              <div class="renglon-totales">
+                <span>Subtotal (Sin IGV):</span>
+                <span>S/ {{ (pc.totalAcumulado / 1.18).toFixed(2) }}</span>
+              </div>
+              <div class="renglon-totales">
+                <span>IGV (18%):</span>
+                <span>S/ {{ (pc.totalAcumulado - (pc.totalAcumulado / 1.18)).toFixed(2) }}</span>
+              </div>
+              <div class="renglon-totales total-resaltado">
+                <span>TOTAL A COBRAR:</span>
+                <strong>S/ {{ pc.totalAcumulado.toFixed(2) }}</strong>
+              </div>
+            </div>
+          </div>
+        } @else {
+          <div class="sin-precuenta">
+            <p>Selecciona una mesa ocupada o que haya pedido pre-cuenta para cobrar.</p>
+          </div>
+        }
+      </div>
+      }
+
+      <!-- Columna 2: Pasarela de Cobro y Métodos de Pago -->
+      <div class="panel-pasarela">
+        <h3>2. Liquidación y Métodos de Pago</h3>
+
+        <div class="tipo-comprobante-selector">
+          <label>Tipo de Comprobante:</label>
+          <div class="radio-grupo">
+            <button
+              type="button"
+              class="btn-tipo"
+              [class.activo]="tipoComprobante() === 'BOLETA'"
+              (click)="seleccionarComprobante('BOLETA')">
+              🧾 Boleta
+            </button>
+            <button
+              type="button"
+              class="btn-tipo"
+              [class.activo]="tipoComprobante() === 'FACTURA'"
+              (click)="seleccionarComprobante('FACTURA')">
+              🏢 Factura
+            </button>
+            <button
+              type="button"
+              class="btn-tipo"
+              [class.activo]="tipoComprobante() === 'TICKET_VENTA'"
+              (click)="seleccionarComprobante('TICKET_VENTA')">
+              🎫 Ticket
+            </button>
+          </div>
+        </div>
+
+        <!-- Datos del cliente: DNI en boleta (obligatorio desde S/ 700), RUC y razón social en factura -->
+        @if (tipoComprobante() !== 'TICKET_VENTA') {
+          <div class="cliente-comprobante">
+            <div class="cliente-fila">
+              <div class="cliente-doc">
+                <label for="docCliente">
+                  {{ tipoComprobante() === 'FACTURA' ? 'RUC' : 'DNI' }}
+                  @if (tipoComprobante() === 'FACTURA' || boletaRequiereDni()) { <span class="obligatorio">*</span> }
+                </label>
+                <input
+                  id="docCliente"
+                  type="text"
+                  inputmode="numeric"
+                  [attr.maxlength]="tipoComprobante() === 'FACTURA' ? 11 : 8"
+                  [placeholder]="tipoComprobante() === 'FACTURA' ? '20123456789' : 'Opcional'"
+                  [ngModel]="documentoCliente()"
+                  (ngModelChange)="documentoCliente.set($event)" />
+              </div>
+              <div class="cliente-nombre">
+                <label for="nombreCliente">
+                  {{ tipoComprobante() === 'FACTURA' ? 'Razón social' : 'Nombre del cliente' }}
+                  @if (tipoComprobante() === 'FACTURA' || boletaRequiereDni()) { <span class="obligatorio">*</span> }
+                </label>
+                <input
+                  id="nombreCliente"
+                  type="text"
+                  maxlength="120"
+                  [placeholder]="tipoComprobante() === 'FACTURA' ? 'Ej. Eventos Cajamarca SAC' : 'Opcional'"
+                  [ngModel]="nombreCliente()"
+                  (ngModelChange)="nombreCliente.set($event)" />
+              </div>
+            </div>
+            @if (tipoComprobante() === 'FACTURA') {
+              <label for="dirCliente">Dirección fiscal</label>
+              <input
+                id="dirCliente"
+                type="text"
+                maxlength="150"
+                placeholder="Opcional"
+                [ngModel]="direccionCliente()"
+                (ngModelChange)="direccionCliente.set($event)" />
+            }
+            @if (mostrarErrorCliente()) {
+              <small class="aviso-cliente">{{ errorCliente() }}</small>
+            } @else if (tipoComprobante() === 'BOLETA' && !boletaRequiereDni()) {
+              <small class="ayuda-cliente">Desde S/ 700.00 la boleta exige DNI y nombre.</small>
+            }
+          </div>
+        }
+
+        <div class="metodo-pago-selector">
+          <label>Método de Pago:</label>
+          <div class="metodos-grid">
+            <button
+              type="button"
+              class="btn-metodo"
+              [class.activo]="metodoPago() === 'EFECTIVO'"
+              (click)="cambiarMetodo('EFECTIVO')">
+              💵 Efectivo
+            </button>
+            <button
+              type="button"
+              class="btn-metodo"
+              [class.activo]="metodoPago() === 'YAPE'"
+              (click)="cambiarMetodo('YAPE')">
+              📱 Yape
+            </button>
+            <button
+              type="button"
+              class="btn-metodo"
+              [class.activo]="metodoPago() === 'PLIN'"
+              (click)="cambiarMetodo('PLIN')">
+              📲 Plin
+            </button>
+            <button
+              type="button"
+              class="btn-metodo"
+              [class.activo]="metodoPago() === 'TARJETA'"
+              (click)="cambiarMetodo('TARJETA')">
+              💳 Tarjeta
+            </button>
+            <button
+              type="button"
+              class="btn-metodo"
+              [class.activo]="metodoPago() === 'MIXTO'"
+              (click)="cambiarMetodo('MIXTO')">
+              🔀 Pago Dividido
+            </button>
+          </div>
+        </div>
+
+        <!-- Campos según Método -->
+        @if (metodoPago() === 'EFECTIVO') {
+          <div class="campo-pago">
+            <label for="efecRecibido">Efectivo Recibido (S/):</label>
+            <input
+              id="efecRecibido"
+              type="number"
+              step="0.5"
+              [ngModel]="efectivoRecibido()"
+              (ngModelChange)="efectivoRecibido.set($event)" />
+
+            <!-- Denominaciones Rápidas de Billetes -->
+            <div class="denominaciones-contenedor">
+              <span class="denominaciones-etiqueta">Billetes Rápidos:</span>
+              <div class="denominaciones-grid">
+                <button type="button" class="btn-denom btn-denom-exacto" (click)="asignarEfectivoExacto()" [disabled]="totalPagar() <= 0">
+                  Exacto (S/ {{ totalPagar().toFixed(2) }})
+                </button>
+                <button type="button" class="btn-denom" (click)="sumarEfectivo(20)">+ S/ 20</button>
+                <button type="button" class="btn-denom" (click)="sumarEfectivo(50)">+ S/ 50</button>
+                <button type="button" class="btn-denom" (click)="sumarEfectivo(100)">+ S/ 100</button>
+                <button type="button" class="btn-denom" (click)="sumarEfectivo(200)">+ S/ 200</button>
+                <button type="button" class="btn-denom btn-denom-limpiar" (click)="limpiarEfectivo()" [disabled]="efectivoRecibido() <= 0">
+                  Limpiar
+                </button>
+              </div>
+            </div>
+
+            <div class="caja-vuelto" [class.vuelto-positivo]="vueltoCalculado() > 0">
+              <span>Vuelto a Entregar:</span>
+              <strong>S/ {{ vueltoCalculado().toFixed(2) }}</strong>
+            </div>
+          </div>
+        }
+
+        @if (metodoPago() === 'YAPE' || metodoPago() === 'PLIN') {
+          <div class="campo-pago">
+            <label for="refYape">Código de Operación Yape/Plin (Opcional):</label>
+            <input
+              id="refYape"
+              type="text"
+              placeholder="Ej. OP-982341"
+              [ngModel]="referenciaYape()"
+              (ngModelChange)="referenciaYape.set($event)" />
+          </div>
+        }
+
+        @if (metodoPago() === 'TARJETA') {
+          <div class="campo-pago">
+            <label for="refTarjeta">Nro. de Operación / Lote POS (Opcional):</label>
+            <input
+              id="refTarjeta"
+              type="text"
+              placeholder="Ej. OP-4412"
+              [ngModel]="referenciaTarjeta()"
+              (ngModelChange)="referenciaTarjeta.set($event)" />
+          </div>
+        }
+
+        @if (metodoPago() === 'MIXTO') {
+          <div class="pago-mixto-panel">
+            <p class="mixto-aviso">Distribuye el monto exacto entre los métodos:</p>
+
+            <label for="mEfectivo">Parte Efectivo (S/):</label>
+            <input id="mEfectivo" type="number" min="0" step="0.01" [ngModel]="montoEfectivo()" (ngModelChange)="montoEfectivo.set($event)" />
+
+            <label for="mRecibido">Efectivo Entregado por Cliente (S/):</label>
+            <input id="mRecibido" type="number" min="0" step="0.01" [ngModel]="efectivoRecibido()" (ngModelChange)="efectivoRecibido.set($event)" />
+
+            <label for="mYape">Parte Digital (S/):</label>
+            <div class="mixto-digital-row">
+              <select [ngModel]="digitalMixto()" (ngModelChange)="digitalMixto.set($event)" aria-label="Billetera digital">
+                <option value="YAPE">Yape</option>
+                <option value="PLIN">Plin</option>
+              </select>
+              <input id="mYape" type="number" min="0" step="0.01" [ngModel]="montoYape()" (ngModelChange)="montoYape.set($event)" />
+            </div>
+            <input type="text" placeholder="Código de operación digital (opcional)" [ngModel]="referenciaYape()" (ngModelChange)="referenciaYape.set($event)" />
+
+            <label for="mTarjeta">Parte Tarjeta (S/):</label>
+            <input id="mTarjeta" type="number" min="0" step="0.01" [ngModel]="montoTarjeta()" (ngModelChange)="montoTarjeta.set($event)" />
+            <input type="text" placeholder="Nro. de operación POS (opcional)" [ngModel]="referenciaTarjeta()" (ngModelChange)="referenciaTarjeta.set($event)" />
+
+            <div class="caja-vuelto" [class.vuelto-positivo]="restanteMixto() === 0">
+              <span>{{ restanteMixto() > 0 ? 'Falta distribuir:' : (restanteMixto() < 0 ? 'Excede el total en:' : 'Montos cuadrados ✓') }}</span>
+              <strong>S/ {{ (restanteMixto() < 0 ? -restanteMixto() : restanteMixto()).toFixed(2) }}</strong>
+            </div>
+
+            <div class="caja-vuelto">
+              <span>Vuelto en Efectivo:</span>
+              <strong>S/ {{ vueltoCalculado().toFixed(2) }}</strong>
+            </div>
+          </div>
+        }
+
+        <!-- Botón de Confirmación de Cobro -->
+        <button
+          type="button"
+          class="btn btn-exito btn-cobrar-accion"
+          [disabled]="cobrando() || !hayCuentaParaCobrar() || !sumaPagosValida()"
+          (click)="procesarCobro()">
+          {{ cobrando() ? 'Procesando Transacción...'
+             : (modoPos() === 'MOSTRADOR' ? '⚡ Cobrar S/ ' + totalPagar().toFixed(2) + ' y Enviar a Barra' : '💳 Confirmar Cobro y Emitir Comprobante') }}
+        </button>
+      </div>
+    </div>
+  }
+
+</div>
+
+<!-- Modal Apertura de Caja -->
+@if (modalApertura()) {
+  <div class="modal-overlay" (click)="modalApertura.set(false)">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <h3>🔓 Apertura de Turno de Caja</h3>
+      <p class="modal-desc">Ingresa el sencillo o fondo inicial en efectivo en la gaveta física:</p>
+
+      <label for="fondoInicial">Fondo Inicial en Efectivo (S/):</label>
+      <input
+        id="fondoInicial"
+        type="number"
+        min="0"
+        step="10"
+        [ngModel]="fondoInicialInput()"
+        (ngModelChange)="fondoInicialInput.set($event)" />
+
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" (click)="modalApertura.set(false)">Cancelar</button>
+        <button type="button" class="btn btn-exito" (click)="confirmarApertura()" [disabled]="guardando()">
+          Confirmar Apertura
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal Cierre de Caja (Arqueo Ciego) -->
+@if (modalCierre()) {
+  <div class="modal-overlay" (click)="modalCierre.set(false)">
+    <div class="modal-contenido" (click)="$event.stopPropagation()">
+      <h3>🔒 Cierre de Caja con Arqueo Ciego</h3>
+      <p class="modal-desc">
+        Por seguridad y política de auditoría, cuenta el efectivo físico billete por billete y digita el total en mano. El sistema comparará contra las ventas registradas.
+      </p>
+
+      <label for="conteoCiego">Efectivo Físico Contado (S/):</label>
+      <input
+        id="conteoCiego"
+        type="number"
+        min="0"
+        step="0.5"
+        [ngModel]="conteoCiegoInput()"
+        (ngModelChange)="conteoCiegoInput.set($event)" />
+
+      @if (cargandoPendientes()) {
+        <p class="modal-desc">Verificando cuentas abiertas...</p>
+      } @else if (hayPendientesCierre()) {
+        <div class="pendientes-cierre" role="alert">
+          <strong>⚠️ Aún hay cuentas sin cobrar ({{ pendientesCierre()!.mesasAbiertas }} mesa(s), {{ pendientesCierre()!.ventasRapidasPendientes }} venta(s) rápida(s)):</strong>
+          <ul>
+            @for (c of pendientesCierre()!.detalleCuentas; track $index) {
+              <li>{{ c }}</li>
+            }
+          </ul>
+          <label class="check-cierre">
+            <input type="checkbox" [ngModel]="confirmarCierreForzado()" (ngModelChange)="confirmarCierreForzado.set($event)" />
+            Entiendo que quedarán cuentas abiertas fuera de este turno y confirmo el cierre.
+          </label>
+        </div>
+      }
+
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" (click)="modalCierre.set(false)">Cancelar</button>
+        <button type="button" class="btn btn-peligro" (click)="confirmarCierre()"
+                [disabled]="guardando() || cargandoPendientes() || (hayPendientesCierre() && !confirmarCierreForzado())">
+          Liquidar y Cerrar Turno
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Candado: cobrar una cuenta que aún tiene productos en barra/cocina -->
+@if (confirmarCobroPendiente()) {
+  <div class="modal-overlay" (click)="confirmarCobroPendiente.set(false)">
+    <div class="modal-contenido" (click)="$event.stopPropagation()" role="alertdialog" aria-labelledby="tituloCobroPendiente">
+      <h3 id="tituloCobroPendiente">⚠️ Productos aún en preparación</h3>
+      <p class="modal-desc">Estos productos todavía no están listos en barra/cocina. ¿Cobrar la cuenta de todas formas?</p>
+      <ul class="lista-cobro-pendiente">
+        @for (d of itemsEnColaCobro(); track d.id) {
+          <li>{{ d.cantidad }}x {{ d.producto.nombre }} — {{ etiquetaEstado(d.estadoPreparacion) }}</li>
+        }
+      </ul>
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" (click)="confirmarCobroPendiente.set(false)">Volver</button>
+        <button type="button" class="btn btn-aviso" (click)="procesarCobro(true)" [disabled]="cobrando()">
+          Cobrar de todas formas
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal Comprobante Emitido (Factura / Boleta / Ticket) -->
+@if (ventaEmitida(); as v) {
+  <div class="modal-overlay" (click)="ventaEmitida.set(null)">
+    <div class="modal-contenido comprobante-modal" (click)="$event.stopPropagation()">
+      <app-comprobante [venta]="v" />
+
+      <div class="modal-botones">
+        <a class="btn btn-secundario" routerLink="/caja/comprobantes" [queryParams]="{ venta: v.id }">🧾 Ver en Comprobantes</a>
+        <button type="button" class="btn-secundario" (click)="imprimirTicket()">🖨 Imprimir</button>
+        <button type="button" class="btn" (click)="ventaEmitida.set(null)">Cerrar</button>
+      </div>
+    </div>
+  </div>
+}

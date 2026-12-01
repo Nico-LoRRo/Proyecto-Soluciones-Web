@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="JaranaBar">
+  <defs>
+    <linearGradient id="jb-fondo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F97316"/>
+      <stop offset="1" stop-color="#E11D48"/>
+    </linearGradient>
+  </defs>
+  <!-- Fondo: squircle coral-ámbar de la marca -->
+  <rect width="64" height="64" rx="16" fill="url(#jb-fondo)"/>
+  <!-- Palito con aceituna -->
+  <path d="M35.5 23.5 L48.5 8.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="43.6" cy="14.2" r="5" fill="#84CC16" stroke="#FFFFFF" stroke-width="1.6"/>
+  <circle cx="44.6" cy="13.2" r="1.7" fill="#E11D48"/>
+  <!-- Copa de cóctel -->
+  <path d="M14 20h36L34.2 36.5V47H41a2.25 2.25 0 0 1 0 4.5H23a2.25 2.25 0 0 1 0-4.5h6.8V36.5Z" fill="#FFFFFF"/>
+  <!-- Bebida -->
+  <path d="M20.2 23.5h23.6L32 35.6Z" fill="#FB923C"/>
+</svg>

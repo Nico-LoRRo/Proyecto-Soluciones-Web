@@ -1,0 +1,125 @@
+@if (!esLogin()) {
+<!-- Celular: barra superior con botón de menú (el menú lateral se abre como cajón) -->
+<header class="appbar-movil">
+  <button type="button" class="btn-menu" aria-label="Abrir menú" aria-controls="menu-principal"
+          [attr.aria-expanded]="menuAbierto()" (click)="menuAbierto.set(true)">
+    <span aria-hidden="true">☰</span>
+  </button>
+  <div class="appbar-logo">
+    <img src="logo.svg" alt="" width="32" height="32" />
+    <strong>JaranaBar</strong>
+  </div>
+  <button type="button" class="btn-tema-movil" (click)="tema.alternar()"
+        [attr.aria-label]="tema.esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+        [title]="tema.esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+    <span aria-hidden="true">{{ tema.esOscuro() ? '☀️' : '🌙' }}</span>
+  </button>
+  @if (auth.logueado()) {
+    <span class="appbar-avatar" [title]="auth.sesion()?.username + ' · ' + obtenerRolNombre(auth.sesion()?.rol)">
+      {{ obtenerRolIcono(auth.sesion()?.rol) }}
+    </span>
+  }
+</header>
+
+@if (menuAbierto()) {
+  <div class="sidebar-fondo" (click)="menuAbierto.set(false)"></div>
+}
+
+<!-- Menú lateral: completo en PC, solo íconos en tablet, cajón deslizable en celular -->
+<nav class="barra" id="menu-principal" aria-label="Menú principal" [class.abierta]="menuAbierto()">
+  <div class="barra-logo" title="JaranaBar">
+    <img class="logo-badge" src="logo.svg" alt="" width="38" height="38" />
+    <span class="logo-texto">
+      <strong>JaranaBar</strong>
+    </span>
+  </div>
+
+  @if (auth.logueado()) {
+    <div class="nav-links">
+      @if (auth.esAdmin()) {
+        <a routerLink="/dashboard" routerLinkActive="activo" title="Dashboard">
+          <span class="nav-icon">📊</span><span class="nav-texto">Dashboard</span>
+        </a>
+      }
+      @if (auth.esAdmin() || auth.esMesero() || auth.esCajero()) {
+        <a routerLink="/mesas" routerLinkActive="activo" title="Mesas">
+          <span class="nav-icon">🪑</span><span class="nav-texto">Mesas</span>
+        </a>
+        <a routerLink="/comandas" routerLinkActive="activo" title="Pedidos">
+          <span class="nav-icon">📝</span><span class="nav-texto">Pedidos</span>
+        </a>
+      }
+      @if (auth.esAdmin() || auth.esBartender()) {
+        <a routerLink="/barra" routerLinkActive="activo" title="Barra">
+          <span class="nav-icon">🍸</span><span class="nav-texto">Barra</span>
+        </a>
+      }
+      @if (auth.esAdmin() || auth.esCajero()) {
+        <a routerLink="/caja" routerLinkActive="activo" title="Caja">
+          <span class="nav-icon">💵</span><span class="nav-texto">Caja</span>
+        </a>
+      }
+      @if (auth.esAdmin()) {
+        <a routerLink="/inventario" routerLinkActive="activo" title="Inventario">
+          <span class="nav-icon">📦</span><span class="nav-texto">Inventario</span>
+        </a>
+        <a routerLink="/usuarios" routerLinkActive="activo" title="Personal">
+          <span class="nav-icon">👥</span><span class="nav-texto">Personal</span>
+        </a>
+      }
+    </div>
+
+    <div class="barra-derecha">
+      <!-- Modo claro / oscuro -->
+      <button type="button" class="btn-tema" (click)="tema.alternar()"
+        [attr.aria-label]="tema.esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+        [title]="tema.esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        <span class="nav-icon" aria-hidden="true">{{ tema.esOscuro() ? '☀️' : '🌙' }}</span>
+        <span class="nav-texto">{{ tema.esOscuro() ? 'Modo claro' : 'Modo oscuro' }}</span>
+      </button>
+
+      <!-- Reloj en vivo de turno -->
+      <div class="reloj-chip" title="Hora del sistema">
+        <span class="reloj-icono">🕒</span>
+        <span class="reloj-hora">{{ horaActual() }}</span>
+      </div>
+
+      <!-- Chip de usuario con rol y avatar -->
+      <div class="usuario-chip" [title]="auth.sesion()?.username + ' · ' + obtenerRolNombre(auth.sesion()?.rol)">
+        <span class="usuario-avatar">{{ obtenerRolIcono(auth.sesion()?.rol) }}</span>
+        <div class="usuario-datos">
+          <span class="usuario-nombre">{{ auth.sesion()?.username }}</span>
+          <span class="usuario-rol-tag">{{ obtenerRolNombre(auth.sesion()?.rol) }}</span>
+        </div>
+        <button type="button" class="btn-salir" (click)="salir()" title="Cerrar Sesión">
+          <span class="salir-texto">Salir</span> <span aria-hidden="true">🚪</span>
+        </button>
+      </div>
+    </div>
+  } @else {
+    <div class="barra-derecha">
+      <button type="button" class="btn-tema" (click)="tema.alternar()"
+        [attr.aria-label]="tema.esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+        [title]="tema.esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+        <span class="nav-icon" aria-hidden="true">{{ tema.esOscuro() ? '☀️' : '🌙' }}</span>
+        <span class="nav-texto">{{ tema.esOscuro() ? 'Modo claro' : 'Modo oscuro' }}</span>
+      </button>
+      <a class="btn-ingresar-nav" routerLink="/login" routerLinkActive="activo" title="Ingresar al Sistema">
+        <span aria-hidden="true">🔐</span><span class="nav-texto">Ingresar al Sistema</span>
+      </a>
+    </div>
+  }
+</nav>
+}
+
+@if (notif.mensaje(); as m) {
+  <div [class]="'toast-flotante toast-' + notif.tipo()" role="alert" aria-live="assertive">
+    <span class="toast-icono" aria-hidden="true">{{ notif.tipo() === 'exito' ? '✓' : notif.tipo() === 'error' ? '⚠' : 'ℹ' }}</span>
+    <span class="toast-texto">{{ m }}</span>
+    <button type="button" (click)="notif.limpiar()" aria-label="Cerrar notificación">×</button>
+  </div>
+}
+
+<main [class.main-pantalla-completa]="esLogin()" [class.con-sidebar]="!esLogin()">
+  <router-outlet />
+</main>

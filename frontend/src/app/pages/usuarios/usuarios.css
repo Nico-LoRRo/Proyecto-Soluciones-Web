@@ -1,0 +1,121 @@
+.usuarios-contenedor {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.usuarios-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.usuarios-cabecera h2 { margin: 0; }
+
+.usuarios-subtitulo {
+  color: var(--texto-secundario);
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+}
+
+.usuarios-acciones {
+  display: flex;
+  gap: 0.75rem;
+}
+
+/* Pestañas: barra segmentada */
+.pestanas-usuarios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--bg-superficie);
+  padding: 0.35rem;
+  border-radius: 14px;
+  border: 1px solid var(--color-borde-suave);
+  box-shadow: var(--sombra-sm);
+}
+
+.pestanas-usuarios .tab-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  padding: 0.55rem 1.2rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  background: transparent;
+  color: var(--texto-secundario);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.pestanas-usuarios .tab-btn:hover {
+  background: var(--bg-destacado);
+  color: var(--texto-principal);
+}
+
+/* Pestaña activa (según la URL): cápsula carbón */
+.pestanas-usuarios .tab-btn.activo {
+  background: var(--color-ink);
+  color: var(--texto-sobre-ink);
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.15);
+}
+
+.pestanas-usuarios .tab-btn:focus-visible {
+  outline: 2px solid var(--color-primario);
+  outline-offset: 2px;
+}
+
+/* Secciones */
+.seccion-personal, .seccion-auditoria {
+  background: var(--bg-superficie);
+  border: 1px solid var(--color-borde-suave);
+  border-radius: var(--radio-lg);
+  padding: 1.35rem;
+  box-shadow: var(--sombra-sm);
+}
+
+.auditoria-desc {
+  font-size: 0.88rem;
+  color: var(--texto-secundario);
+  margin: 0 0 1rem;
+}
+
+.tabla-usuarios { box-shadow: none; }
+
+.tabla-usuarios th,
+.tabla-usuarios td { padding: 0.75rem 1rem; }
+
+.tabla-usuarios td { font-size: 0.9rem; }
+
+.pin-codigo {
+  font-family: var(--font-mono);
+  letter-spacing: 0.2em;
+  background: var(--bg-destacado);
+  padding: 0.2rem 0.55rem;
+  border-radius: 8px;
+  color: var(--texto-secundario);
+}
+
+.acciones-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.buscador-compacto {
+  max-width: 360px;
+  margin-bottom: 0.75rem;
+}
+
+.fila-fallo { background: var(--color-peligro-suave) !important; }
+
+/* Badges pastel por rol */
+.badge-admin { background: var(--color-peligro-suave); color: var(--color-peligro-texto); border: 1px solid rgba(225, 29, 72, 0.15); }
+.badge-bartender { background: var(--color-violeta-suave); color: var(--color-violeta-texto); border: 1px solid rgba(124, 58, 237, 0.15); }
+.badge-mesero { background: var(--color-info-suave); color: var(--color-info-texto); border: 1px solid rgba(2, 132, 199, 0.15); }
+.badge-cajero { background: var(--color-aviso-suave); color: var(--color-aviso-texto); border: 1px solid rgba(217, 119, 6, 0.18); }
+.badge-secundario { background: var(--bg-destacado); color: var(--texto-secundario); border: 1px solid var(--color-borde); }

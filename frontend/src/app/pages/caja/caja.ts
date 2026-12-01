@@ -1,0 +1,702 @@
+import { Component, computed, effect, inject, OnDestroy, OnInit, signal, untracked } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Comprobante } from '../../components/comprobante/comprobante';
+import { extraerErrorApi } from '../../models/api-error';
+import { Categoria } from '../../models/categoria.model';
+import { Mesa } from '../../models/mesa.model';
+import { Pedido } from '../../models/pedido.model';
+import { Producto } from '../../models/producto.model';
+import { ResumenPendientesCaja, TurnoCaja } from '../../models/turno-caja.model';
+import { CobrarVentaRequest, ItemPagoRequest, TipoComprobante, Venta } from '../../models/venta.model';
+import { AuthService } from '../../services/auth.service';
+import { CajaService } from '../../services/caja.service';
+import { CategoriaService } from '../../services/categoria.service';
+import { MesaService } from '../../services/mesa.service';
+import { NotificacionService } from '../../services/notificacion.service';
+import { PedidoService } from '../../services/pedido.service';
+import { ProductoService } from '../../services/producto.service';
+import { VentaService } from '../../services/venta.service';
+
+type MetodoCaja = 'EFECTIVO' | 'YAPE' | 'PLIN' | 'TARJETA' | 'MIXTO';
+type ModoPos = 'CUENTA' | 'MOSTRADOR';
+
+interface ItemMostrador {
+  producto: Producto;
+  cantidad: number;
+  notas: string;
+}
+
+// Redondeo a centavos para comparaciones exactas de dinero
+const aCentavos = (n: number): number => Math.round((Number(n) || 0) * 100);
+// Monto redondeado a 2 decimales: lo que se valida es exactamente lo que se envía al backend (BigDecimal exacto)
+const aSoles = (n: number): number => aCentavos(n) / 100;
+
+const INTERVALO_VIVO_MS = 10000;
+// Desde este monto la boleta debe identificar al cliente con DNI y nombre (el backend aplica la misma regla)
+const MONTO_BOLETA_CON_DNI = 700;
+const PATRON_DNI = /^\d{8}$/;
+const PATRON_RUC = /^(10|15|17|20)\d{9}$/;
+
+@Component({
+  selector: 'app-caja',
+  imports: [CommonModule, FormsModule, RouterLink, Comprobante],
+  templateUrl: './caja.html',
+  styleUrl: './caja.css',
+})
+export class Caja implements OnInit, OnDestroy {
+  protected auth = inject(AuthService);
+  private cajaService = inject(CajaService);
+  private ventaService = inject(VentaService);
+  private mesaService = inject(MesaService);
+  private pedidoService = inject(PedidoService);
+  private productoService = inject(ProductoService);
+  private categoriaService = inject(CategoriaService);
+  private notif = inject(NotificacionService);
+  private route = inject(ActivatedRoute);
+
+  // Estado del turno activo de caja
+  turno = signal<TurnoCaja | null>(null);
+  cajaAbierta = computed(() => this.turno() !== null && this.turno()?.estado === 'ABIERTO');
+  cargando = signal<boolean>(false);
+
+  // Modo del punto de venta: cobrar una cuenta existente o vender directo en mostrador
+  modoPos = signal<ModoPos>('CUENTA');
+
+  // Cuentas disponibles para cobrar: mesas y ventas rápidas pendientes
+  mesas = signal<Mesa[]>([]);
+  ventasRapidas = signal<Pedido[]>([]);
+  // Valor del selector: 'M:<id>' (mesa) o 'V:<id>' (venta rápida)
+  seleccion = signal<string | null>(null);
+  private mesaIdPendiente: number | null = null;
+
+  // Cuenta cargada para cobrar
+  preCuenta = signal<Pedido | null>(null);
+  cargandoPreCuenta = signal<boolean>(false);
+
+  // --- Venta directa en mostrador ---
+  productosDisponibles = signal<Producto[]>([]);
+  categoriasActivas = signal<Categoria[]>([]);
+  busquedaMostrador = signal<string>('');
+  categoriaMostrador = signal<number | null>(null);
+  carritoMostrador = signal<ItemMostrador[]>([]);
+  refMostrador = signal<string>('Mostrador');
+
+  productosMostrador = computed(() => {
+    let lista = this.productosDisponibles();
+    const cat = this.categoriaMostrador();
+    const q = this.busquedaMostrador().trim().toLowerCase();
+    if (cat) lista = lista.filter((p) => p.categoria?.id === cat);
+    if (q) lista = lista.filter((p) => p.nombre.toLowerCase().includes(q));
+    return lista;
+  });
+
+  // Total del carrito sumado en centavos (sin errores de coma flotante)
+  totalMostrador = computed(
+    () => this.carritoMostrador().reduce((acc, i) => acc + aCentavos(i.producto.precioVenta) * i.cantidad, 0) / 100
+  );
+  unidadesMostrador = computed(() => this.carritoMostrador().reduce((acc, i) => acc + i.cantidad, 0));
+
+  // Parámetros de cobro
+  tipoComprobante = signal<TipoComprobante>('BOLETA');
+  // Cliente del comprobante: DNI + nombre (boleta) o RUC + razón social + dirección (factura)
+  documentoCliente = signal<string>('');
+  nombreCliente = signal<string>('');
+  direccionCliente = signal<string>('');
+  metodoPago = signal<MetodoCaja>('EFECTIVO');
+  digitalMixto = signal<'YAPE' | 'PLIN'>('YAPE');
+
+  montoEfectivo = signal<number>(0);
+  efectivoRecibido = signal<number>(0);
+  montoYape = signal<number>(0);
+  referenciaYape = signal<string>('');
+  montoTarjeta = signal<number>(0);
+  referenciaTarjeta = signal<string>('');
+
+  cobrando = signal<boolean>(false);
+  // Candado: confirmar cobro con ítems aún en preparación
+  confirmarCobroPendiente = signal<boolean>(false);
+
+  // Modales
+  modalApertura = signal<boolean>(false);
+  fondoInicialInput = signal<number>(200);
+
+  modalCierre = signal<boolean>(false);
+  conteoCiegoInput = signal<number>(0);
+  guardando = signal<boolean>(false);
+  // Candado: cuentas abiertas al cerrar turno
+  pendientesCierre = signal<ResumenPendientesCaja | null>(null);
+  cargandoPendientes = signal<boolean>(false);
+  confirmarCierreForzado = signal<boolean>(false);
+  hayPendientesCierre = computed(() => {
+    const p = this.pendientesCierre();
+    return !!p && (p.mesasAbiertas > 0 || p.ventasRapidasPendientes > 0);
+  });
+
+  // Comprobante emitido para visualización / impresión
+  ventaEmitida = signal<Venta | null>(null);
+
+  private intervaloVivo: ReturnType<typeof setInterval> | null = null;
+
+  // Total a cobrar según el modo
+  totalPagar = computed(() =>
+    this.modoPos() === 'MOSTRADOR' ? this.totalMostrador() : (this.preCuenta()?.totalAcumulado ?? 0)
+  );
+
+  // La boleta desde S/ 700 exige DNI y nombre del cliente
+  boletaRequiereDni = computed(
+    () => this.tipoComprobante() === 'BOLETA' && aCentavos(this.totalPagar()) >= MONTO_BOLETA_CON_DNI * 100
+  );
+
+  // Validación de los datos del cliente según el comprobante (null = todo correcto)
+  errorCliente = computed<string | null>(() => {
+    const tipo = this.tipoComprobante();
+    const doc = this.documentoCliente().trim();
+    const nombre = this.nombreCliente().trim();
+    if (tipo === 'FACTURA') {
+      if (!PATRON_RUC.test(doc)) return 'Ingresa un RUC de 11 dígitos (empieza en 10, 15, 17 o 20).';
+      if (!nombre) return 'Ingresa la razón social del cliente para la factura.';
+    } else if (tipo === 'BOLETA') {
+      if (doc && !PATRON_DNI.test(doc)) return 'El DNI debe tener 8 dígitos.';
+      if (doc && !nombre) return 'Ingresa el nombre del cliente para la boleta con DNI.';
+      if (!doc && this.boletaRequiereDni()) return 'Boletas desde S/ 700.00 requieren DNI y nombre del cliente.';
+    }
+    return null;
+  });
+
+  // El aviso se muestra cuando el cajero empezó a llenar los datos o cuando son obligatorios
+  mostrarErrorCliente = computed(
+    () =>
+      !!this.errorCliente() &&
+      (this.tipoComprobante() === 'FACTURA' ||
+        this.boletaRequiereDni() ||
+        !!this.documentoCliente().trim() ||
+        !!this.nombreCliente().trim())
+  );
+
+  // Hay algo que cobrar en el modo actual
+  hayCuentaParaCobrar = computed(() =>
+    this.modoPos() === 'MOSTRADOR' ? this.carritoMostrador().length > 0 : this.preCuenta() !== null
+  );
+
+  // Candado de cobro: ítems de la cuenta aún en barra/cocina o listos sin entregar
+  itemsEnColaCobro = computed(() =>
+    (this.preCuenta()?.detalles ?? []).filter(
+      (d) => d.estadoPreparacion === 'PENDIENTE' || d.estadoPreparacion === 'EN_PREPARACION'
+    )
+  );
+  itemsListosSinEntregarCobro = computed(() =>
+    (this.preCuenta()?.detalles ?? []).filter((d) => d.estadoPreparacion === 'LISTO')
+  );
+
+  vueltoCalculado = computed(() => {
+    const total = this.totalPagar();
+    if (this.metodoPago() === 'EFECTIVO') {
+      const rec = this.efectivoRecibido();
+      return rec > total ? rec - total : 0;
+    }
+    if (this.metodoPago() === 'MIXTO') {
+      const efectivoPorCubrir = this.montoEfectivo();
+      const rec = this.efectivoRecibido();
+      return rec > efectivoPorCubrir ? rec - efectivoPorCubrir : 0;
+    }
+    return 0;
+  });
+
+  // Diferencia entre el total y lo distribuido en pago dividido (positivo = falta, negativo = sobra)
+  restanteMixto = computed(() => {
+    // Se redondea cada parte por separado (igual que en procesarCobro) para que la suma coincida con el backend
+    const suma = aCentavos(this.montoEfectivo()) + aCentavos(this.montoYape()) + aCentavos(this.montoTarjeta());
+    return (aCentavos(this.totalPagar()) - suma) / 100;
+  });
+
+  // Validador de suma exacta en pago mixto
+  sumaPagosValida = computed(() => {
+    const total = this.totalPagar();
+    if (total <= 0) return false;
+
+    const m = this.metodoPago();
+    if (m === 'EFECTIVO') {
+      return aCentavos(this.efectivoRecibido()) >= aCentavos(total);
+    }
+    if (m === 'YAPE' || m === 'PLIN' || m === 'TARJETA') {
+      return true;
+    }
+    if (m === 'MIXTO') {
+      const partes = [this.montoEfectivo(), this.montoYape(), this.montoTarjeta()];
+      if (partes.some((p) => !Number.isFinite(Number(p)) || Number(p) < 0)) return false;
+      return (
+        this.restanteMixto() === 0 &&
+        aCentavos(this.efectivoRecibido()) >= aCentavos(this.montoEfectivo())
+      );
+    }
+    return false;
+  });
+
+  // Al cambiar el carrito de mostrador se ajustan los montos de pago, sin pisar un billete mayor ya digitado
+  private totalMostradorPrevio = 0;
+  private sincronizarPagoMostrador = effect(() => {
+    const total = this.totalMostrador();
+    if (this.modoPos() !== 'MOSTRADOR') return;
+    untracked(() => {
+      const previo = this.totalMostradorPrevio;
+      this.totalMostradorPrevio = total;
+      const metodo = this.metodoPago();
+      if (metodo === 'EFECTIVO') {
+        const rec = this.efectivoRecibido();
+        if (aCentavos(rec) === aCentavos(previo) || aCentavos(rec) < aCentavos(total)) {
+          this.efectivoRecibido.set(total);
+        }
+      } else if (metodo === 'MIXTO') {
+        this.montoEfectivo.set(total);
+        this.efectivoRecibido.set(total);
+        this.montoYape.set(0);
+        this.montoTarjeta.set(0);
+      }
+    });
+  });
+
+  // Métodos rápidos para asignación de billetes y denominaciones
+  asignarEfectivoExacto(): void {
+    const total = this.totalPagar();
+    this.efectivoRecibido.set(total);
+  }
+
+  sumarEfectivo(denominacion: number): void {
+    this.efectivoRecibido.update((actual) => +((Number(actual) || 0) + denominacion).toFixed(2));
+  }
+
+  establecerEfectivo(monto: number): void {
+    this.efectivoRecibido.set(monto);
+  }
+
+  limpiarEfectivo(): void {
+    this.efectivoRecibido.set(0);
+  }
+
+  // Cambia el método de pago y reinicia los montos según corresponda
+  cambiarMetodo(metodo: MetodoCaja): void {
+    this.metodoPago.set(metodo);
+    const total = this.totalPagar();
+    if (metodo === 'MIXTO') {
+      this.montoEfectivo.set(total);
+      this.efectivoRecibido.set(total);
+      this.montoYape.set(0);
+      this.montoTarjeta.set(0);
+    } else if (metodo === 'EFECTIVO') {
+      this.efectivoRecibido.set(total);
+    }
+  }
+
+  // Cambia entre cobrar una cuenta y vender en mostrador; reajusta la pasarela al nuevo total
+  cambiarModo(modo: ModoPos): void {
+    if (this.modoPos() === modo) return;
+    this.modoPos.set(modo);
+    if (modo === 'MOSTRADOR' && this.productosDisponibles().length === 0) {
+      this.cargarCatalogo();
+    }
+    this.totalMostradorPrevio = this.totalMostrador();
+    this.cambiarMetodo(this.metodoPago());
+  }
+
+  ngOnInit(): void {
+    this.verificarTurnoCaja();
+    this.cargarCuentas();
+
+    // Si viene mesaId en queryParams, se selecciona cuando se confirme que la caja está abierta
+    this.route.queryParamMap.subscribe((params) => {
+      const mesaIdParam = params.get('mesaId');
+      if (mesaIdParam) {
+        this.modoPos.set('CUENTA');
+        this.mesaIdPendiente = parseInt(mesaIdParam, 10);
+        if (this.cajaAbierta()) {
+          this.seleccionar('M:' + this.mesaIdPendiente);
+          this.mesaIdPendiente = null;
+        }
+      }
+    });
+
+    // Caja en vivo: refresca cuentas y ventas sin tocar montos, referencias ni el carrito de mostrador
+    this.intervaloVivo = setInterval(() => {
+      if (document.hidden || !this.cajaAbierta() || this.cobrando() || this.modalCierre() || this.modalApertura()) {
+        return;
+      }
+      this.cargarCuentas();
+    }, INTERVALO_VIVO_MS);
+  }
+
+  ngOnDestroy(): void {
+    if (this.intervaloVivo) clearInterval(this.intervaloVivo);
+  }
+
+  // Consulta si hay sesión de caja abierta
+  verificarTurnoCaja(): void {
+    this.cargando.set(true);
+    this.cajaService.obtenerTurnoActual().subscribe({
+      next: (t) => {
+        this.turno.set(t);
+        this.cargando.set(false);
+        if (this.mesaIdPendiente !== null && t.estado === 'ABIERTO') {
+          this.seleccionar('M:' + this.mesaIdPendiente);
+          this.mesaIdPendiente = null;
+        }
+      },
+      error: () => {
+        this.turno.set(null);
+        this.cargando.set(false);
+      },
+    });
+  }
+
+  // Mesas y ventas rápidas pendientes de cobro
+  cargarCuentas(): void {
+    this.mesaService.listarTodas().subscribe({
+      next: (m) => this.mesas.set(m),
+      error: () => {},
+    });
+    this.pedidoService.listarVentasRapidasPendientes().subscribe({
+      next: (v) => this.ventasRapidas.set(v),
+      error: () => this.ventasRapidas.set([]),
+    });
+  }
+
+  // Catálogo disponible para la venta en mostrador
+  cargarCatalogo(): void {
+    this.productoService.listarDisponibles().subscribe({
+      next: (p) => this.productosDisponibles.set(p),
+      error: () => this.notif.mostrar('No se pudo cargar la carta para la venta en mostrador.'),
+    });
+    this.categoriaService.listarActivas().subscribe({
+      next: (c) => this.categoriasActivas.set(c),
+      error: () => {},
+    });
+  }
+
+  // --- Carrito de mostrador (respeta el stock disponible) ---
+
+  agregarMostrador(p: Producto): void {
+    const actual = this.carritoMostrador().find((i) => i.producto.id === p.id)?.cantidad ?? 0;
+    if (actual + 1 > p.stockActual) {
+      this.notif.mostrar(`Stock insuficiente de ${p.nombre} (disponible: ${p.stockActual}).`);
+      return;
+    }
+    this.carritoMostrador.update((items) => {
+      const i = items.findIndex((x) => x.producto.id === p.id);
+      if (i >= 0) {
+        const copia = [...items];
+        copia[i] = { ...copia[i], cantidad: copia[i].cantidad + 1 };
+        return copia;
+      }
+      return [...items, { producto: p, cantidad: 1, notas: '' }];
+    });
+  }
+
+  modificarMostrador(productoId: number, delta: number): void {
+    const item = this.carritoMostrador().find((i) => i.producto.id === productoId);
+    if (!item) return;
+    if (delta > 0 && item.cantidad + delta > item.producto.stockActual) {
+      this.notif.mostrar(`Stock insuficiente de ${item.producto.nombre} (disponible: ${item.producto.stockActual}).`);
+      return;
+    }
+    this.carritoMostrador.update((items) =>
+      items
+        .map((i) => (i.producto.id === productoId ? { ...i, cantidad: i.cantidad + delta } : i))
+        .filter((i) => i.cantidad > 0)
+    );
+  }
+
+  quitarMostrador(productoId: number): void {
+    this.carritoMostrador.update((items) => items.filter((i) => i.producto.id !== productoId));
+  }
+
+  notasMostrador(productoId: number, notas: string): void {
+    this.carritoMostrador.update((items) => items.map((i) => (i.producto.id === productoId ? { ...i, notas } : i)));
+  }
+
+  // Selecciona una cuenta (mesa o venta rápida) y carga su detalle sin modificar su estado
+  seleccionar(valor: string | null): void {
+    this.seleccion.set(valor);
+    this.preCuenta.set(null);
+    if (!valor) return;
+
+    const [tipo, idTxt] = valor.split(':');
+    const id = parseInt(idTxt, 10);
+    this.cargandoPreCuenta.set(true);
+
+    const peticion =
+      tipo === 'M' ? this.pedidoService.obtenerComandaActivaPorMesa(id) : this.pedidoService.obtenerPorId(id);
+
+    peticion.subscribe({
+      next: (orden) => {
+        this.preCuenta.set(orden);
+        this.cargandoPreCuenta.set(false);
+        const total = orden.totalAcumulado;
+        this.montoEfectivo.set(total);
+        this.efectivoRecibido.set(total);
+        this.montoYape.set(0);
+        this.montoTarjeta.set(0);
+      },
+      error: (e) => {
+        this.cargandoPreCuenta.set(false);
+        const msg = extraerErrorApi(e, 'No se pudo cargar la cuenta seleccionada.');
+        if (msg) this.notif.mostrar(msg);
+      },
+    });
+  }
+
+  // Abre el turno con fondo inicial en efectivo
+  confirmarApertura(): void {
+    const fondo = Number(this.fondoInicialInput());
+    if (!Number.isFinite(fondo) || fondo < 0) {
+      this.notif.mostrar('Ingresa un fondo inicial válido (0 o mayor).');
+      return;
+    }
+    if (this.guardando()) return;
+    this.guardando.set(true);
+    this.cajaService.abrirTurno({ fondoInicial: fondo }).subscribe({
+      next: (turnoNuevo) => {
+        this.guardando.set(false);
+        this.turno.set(turnoNuevo);
+        this.modalApertura.set(false);
+        this.notif.mostrar(`Caja abierta con fondo inicial de S/ ${turnoNuevo.fondoInicial.toFixed(2)}.`);
+        // El turno recién creado trae totales: se vuelve a pedir para aplicar el arqueo ciego del backend
+        this.verificarTurnoCaja();
+      },
+      error: (e) => {
+        this.guardando.set(false);
+        const msg = extraerErrorApi(e, 'Error al abrir caja.');
+        if (msg) this.notif.mostrar(msg);
+      },
+    });
+  }
+
+  // Abre el modal de cierre consultando antes las cuentas aún sin cobrar
+  abrirCierre(): void {
+    this.confirmarCierreForzado.set(false);
+    this.pendientesCierre.set(null);
+    this.modalCierre.set(true);
+    this.consultarPendientes();
+  }
+
+  private consultarPendientes(): void {
+    this.cargandoPendientes.set(true);
+    this.cajaService.obtenerResumenPendientes().subscribe({
+      next: (r) => {
+        this.pendientesCierre.set(r);
+        this.cargandoPendientes.set(false);
+      },
+      error: () => this.cargandoPendientes.set(false),
+    });
+  }
+
+  // Cierra el turno con arqueo ciego (calcula diferencias)
+  confirmarCierre(): void {
+    const conteo = Number(this.conteoCiegoInput());
+    if (!Number.isFinite(conteo) || conteo < 0) {
+      this.notif.mostrar('Ingresa el efectivo contado (0 o mayor).');
+      return;
+    }
+    if (this.hayPendientesCierre() && !this.confirmarCierreForzado()) {
+      this.notif.mostrar('Hay cuentas abiertas: cóbralas o confirma el cierre marcando la casilla.');
+      return;
+    }
+    if (this.guardando()) return;
+    this.guardando.set(true);
+    this.cajaService
+      .cerrarTurno({ conteoEfectivoCiego: conteo, forzarCierre: this.confirmarCierreForzado() })
+      .subscribe({
+        next: (turnoLiquidado) => {
+          this.guardando.set(false);
+          this.turno.set(turnoLiquidado);
+          this.modalCierre.set(false);
+          this.conteoCiegoInput.set(0);
+          this.pendientesCierre.set(null);
+          this.confirmarCierreForzado.set(false);
+          this.preCuenta.set(null);
+          this.seleccion.set(null);
+          this.carritoMostrador.set([]);
+          const dif = turnoLiquidado.diferencia ?? 0;
+          const textoDif = dif === 0 ? 'Sin diferencia (Cuadre Exacto)' : `Diferencia de S/ ${dif.toFixed(2)}`;
+          this.notif.mostrar(`Turno cerrado con éxito. ${textoDif}.`);
+        },
+        error: (e) => {
+          this.guardando.set(false);
+          const msg = extraerErrorApi(e, 'Error al cerrar caja.');
+          if (msg) this.notif.mostrar(msg);
+          // 409: aparecieron cuentas nuevas mientras el modal estaba abierto; se vuelven a listar
+          if (e?.status === 409) {
+            this.confirmarCierreForzado.set(false);
+            this.consultarPendientes();
+          }
+        },
+      });
+  }
+
+  // Pagos según el método elegido (montos redondeados a centavos)
+  private construirPagos(total: number): ItemPagoRequest[] {
+    const pagos: ItemPagoRequest[] = [];
+    const metodo = this.metodoPago();
+    if (metodo === 'EFECTIVO') {
+      pagos.push({
+        metodoPago: 'EFECTIVO',
+        montoPagado: aSoles(total),
+        montoRecibido: aSoles(this.efectivoRecibido()),
+      });
+    } else if (metodo === 'YAPE' || metodo === 'PLIN') {
+      pagos.push({
+        metodoPago: metodo,
+        montoPagado: aSoles(total),
+        referenciaOperacion: this.referenciaYape().trim() || undefined,
+      });
+    } else if (metodo === 'TARJETA') {
+      pagos.push({
+        metodoPago: 'TARJETA',
+        montoPagado: aSoles(total),
+        referenciaOperacion: this.referenciaTarjeta().trim() || undefined,
+      });
+    } else if (metodo === 'MIXTO') {
+      if (aCentavos(this.montoEfectivo()) > 0) {
+        pagos.push({
+          metodoPago: 'EFECTIVO',
+          montoPagado: aSoles(this.montoEfectivo()),
+          montoRecibido: aSoles(this.efectivoRecibido()),
+        });
+      }
+      if (aCentavos(this.montoYape()) > 0) {
+        pagos.push({
+          metodoPago: this.digitalMixto(),
+          montoPagado: aSoles(this.montoYape()),
+          referenciaOperacion: this.referenciaYape().trim() || undefined,
+        });
+      }
+      if (aCentavos(this.montoTarjeta()) > 0) {
+        pagos.push({
+          metodoPago: 'TARJETA',
+          montoPagado: aSoles(this.montoTarjeta()),
+          referenciaOperacion: this.referenciaTarjeta().trim() || undefined,
+        });
+      }
+    }
+    return pagos;
+  }
+
+  // Ejecuta la transacción de cobro (forzar: el cajero ya confirmó cobrar con ítems en preparación)
+  procesarCobro(forzar: boolean = false): void {
+    const mostrador = this.modoPos() === 'MOSTRADOR';
+    if (!this.hayCuentaParaCobrar()) {
+      this.notif.mostrar(mostrador ? 'Agrega al menos un producto a la venta.' : 'Selecciona una cuenta para cobrar.');
+      return;
+    }
+    if (!this.sumaPagosValida()) {
+      this.notif.mostrar('Los montos ingresados no cubren exactamente el total de la cuenta.');
+      return;
+    }
+    if (this.cobrando()) return;
+    const errorCliente = this.errorCliente();
+    if (errorCliente) {
+      this.notif.mostrar(errorCliente);
+      return;
+    }
+    // Candado: no cobrar sin advertir que la cuenta aún tiene ítems en barra/cocina
+    if (!mostrador && !forzar && this.itemsEnColaCobro().length > 0) {
+      this.confirmarCobroPendiente.set(true);
+      return;
+    }
+    this.confirmarCobroPendiente.set(false);
+
+    const total = this.totalPagar();
+    const tipo = this.tipoComprobante();
+    // El ticket no identifica al cliente; boleta y factura envían sus datos
+    const cliente =
+      tipo === 'TICKET_VENTA'
+        ? {}
+        : {
+            documentoCliente: this.documentoCliente().trim() || null,
+            nombreCliente: this.nombreCliente().trim() || null,
+            direccionCliente: tipo === 'FACTURA' ? this.direccionCliente().trim() || null : null,
+          };
+    const req: CobrarVentaRequest = mostrador
+      ? {
+          pedidoId: null,
+          itemsDirectos: this.carritoMostrador().map((i) => ({
+            productoId: i.producto.id,
+            cantidad: i.cantidad,
+            notasPreparacion: i.notas.trim() || undefined,
+          })),
+          referenciaCliente: this.refMostrador().trim() || 'Mostrador',
+          tipoComprobante: tipo,
+          ...cliente,
+          pagos: this.construirPagos(total),
+        }
+      : {
+          pedidoId: this.preCuenta()!.id,
+          tipoComprobante: tipo,
+          ...cliente,
+          pagos: this.construirPagos(total),
+        };
+
+    this.cobrando.set(true);
+    this.ventaService.cobrarCuenta(req).subscribe({
+      next: (venta) => {
+        this.cobrando.set(false);
+        this.ventaEmitida.set(venta);
+        // Evita arrastrar referencias de la venta anterior
+        this.referenciaYape.set('');
+        this.referenciaTarjeta.set('');
+        this.limpiarCliente();
+        if (mostrador) {
+          this.carritoMostrador.set([]);
+          this.refMostrador.set('Mostrador');
+          this.cargarCatalogo();
+          this.notif.mostrar(
+            `✓ Venta en mostrador cobrada (${venta.serieComprobante}-${venta.numeroComprobante}). Enviada a Barra como PAGADO.`
+          );
+        } else {
+          this.preCuenta.set(null);
+          this.seleccion.set(null);
+          this.notif.mostrar(`✓ Cobro procesado. Comprobante ${venta.serieComprobante}-${venta.numeroComprobante} emitido.`);
+        }
+        this.verificarTurnoCaja();
+        this.cargarCuentas();
+      },
+      error: (e) => {
+        this.cobrando.set(false);
+        const msg = extraerErrorApi(e, 'Error al procesar el cobro.');
+        if (msg) this.notif.mostrar(msg);
+        if (mostrador) this.cargarCatalogo(); // el stock pudo cambiar
+      },
+    });
+  }
+
+  // Cambia el tipo de comprobante; el ticket no lleva datos de cliente
+  seleccionarComprobante(tipo: TipoComprobante): void {
+    if (this.tipoComprobante() === tipo) return;
+    // DNI y RUC no son intercambiables: al pasar entre boleta y factura se limpia el documento
+    if (tipo !== 'TICKET_VENTA' && this.tipoComprobante() !== 'TICKET_VENTA') {
+      this.limpiarCliente();
+    }
+    this.tipoComprobante.set(tipo);
+  }
+
+  limpiarCliente(): void {
+    this.documentoCliente.set('');
+    this.nombreCliente.set('');
+    this.direccionCliente.set('');
+  }
+
+  etiquetaEstado(estado: string): string {
+    switch (estado) {
+      case 'PENDIENTE': return 'Pendiente';
+      case 'EN_PREPARACION': return 'En preparación';
+      case 'LISTO': return 'Listo';
+      case 'ENTREGADO': return 'Entregado';
+      default: return estado;
+    }
+  }
+
+  // Imprimir comprobante
+  imprimirTicket(): void {
+    window.print();
+  }
+}

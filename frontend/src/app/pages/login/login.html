@@ -1,0 +1,113 @@
+<div class="login-contenedor">
+  <button type="button" class="btn-tema-login" (click)="tema.alternar()"
+        [attr.aria-label]="tema.esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
+        [title]="tema.esOscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'">
+    <span aria-hidden="true">{{ tema.esOscuro() ? '☀️' : '🌙' }}</span>
+  </button>
+  <div class="login-tarjeta">
+    <div class="login-cabecera">
+      <img class="login-logo" src="logo.svg" alt="" width="54" height="54" />
+      <div class="login-marca">
+        <h2>JaranaBar</h2>
+        <p class="login-subtitulo">Salón, barra y caja</p>
+      </div>
+    </div>
+
+    <!-- Pestañas de Modo -->
+    <div class="login-tabs">
+      <button
+        type="button"
+        class="tab-btn"
+        [class.activo]="modo() === 'pin'"
+        (click)="modo.set('pin'); error.set(null); pin.set('')">
+        PIN Táctil (Personal)
+      </button>
+      <button
+        type="button"
+        class="tab-btn"
+        [class.activo]="modo() === 'password'"
+        (click)="modo.set('password'); error.set(null)">
+        Usuario y Contraseña
+      </button>
+    </div>
+
+    @if (error()) {
+      <div class="alerta-error" role="alert">
+        {{ error() }}
+      </div>
+    }
+
+    <!-- Modo 1: PIN Táctil -->
+    @if (modo() === 'pin') {
+      <div class="pin-seccion">
+        <p class="pin-instruccion">Ingresa tu PIN de 4 dígitos</p>
+
+        <!-- Indicadores de dígitos tipo puntos -->
+        <div class="pin-indicadores">
+          <span class="pin-punto" [class.lleno]="pin().length >= 1"></span>
+          <span class="pin-punto" [class.lleno]="pin().length >= 2"></span>
+          <span class="pin-punto" [class.lleno]="pin().length >= 3"></span>
+          <span class="pin-punto" [class.lleno]="pin().length >= 4"></span>
+        </div>
+
+        @if (enviando()) {
+          <p class="pin-verificando">Verificando credenciales...</p>
+        }
+
+        <!-- Teclado Numérico Táctil -->
+        <div class="teclado-grid">
+          <button type="button" class="btn-num" (click)="presionarDigito('1')" [disabled]="enviando()">1</button>
+          <button type="button" class="btn-num" (click)="presionarDigito('2')" [disabled]="enviando()">2</button>
+          <button type="button" class="btn-num" (click)="presionarDigito('3')" [disabled]="enviando()">3</button>
+
+          <button type="button" class="btn-num" (click)="presionarDigito('4')" [disabled]="enviando()">4</button>
+          <button type="button" class="btn-num" (click)="presionarDigito('5')" [disabled]="enviando()">5</button>
+          <button type="button" class="btn-num" (click)="presionarDigito('6')" [disabled]="enviando()">6</button>
+
+          <button type="button" class="btn-num" (click)="presionarDigito('7')" [disabled]="enviando()">7</button>
+          <button type="button" class="btn-num" (click)="presionarDigito('8')" [disabled]="enviando()">8</button>
+          <button type="button" class="btn-num" (click)="presionarDigito('9')" [disabled]="enviando()">9</button>
+
+          <button type="button" class="btn-num btn-accion" (click)="limpiarPin()" [disabled]="enviando() || pin().length === 0">C</button>
+          <button type="button" class="btn-num" (click)="presionarDigito('0')" [disabled]="enviando()">0</button>
+          <button type="button" class="btn-num btn-accion" (click)="borrarDigito()" [disabled]="enviando() || pin().length === 0">⌫</button>
+        </div>
+      </div>
+    }
+
+    <!-- Modo 2: Usuario y Contraseña Tradicional -->
+    @if (modo() === 'password') {
+      <form (submit)="ingresar($event)" novalidate class="form-login">
+        <label for="username">Usuario</label>
+        <input id="username" [formField]="formLogin.username" autocomplete="username" placeholder="Ej. admin" />
+        @if (formLogin.username().touched() && formLogin.username().invalid()) {
+          @for (e of formLogin.username().errors(); track e) {
+            <small class="error">{{ e.message }}</small>
+          }
+        }
+
+        <label for="password">Contraseña</label>
+        <input id="password" type="password" [formField]="formLogin.password" autocomplete="current-password" placeholder="••••••••" />
+        @if (formLogin.password().touched() && formLogin.password().invalid()) {
+          @for (e of formLogin.password().errors(); track e) {
+            <small class="error">{{ e.message }}</small>
+          }
+        }
+
+        <button type="submit" class="btn-login-submit" [disabled]="enviando()">
+          {{ enviando() ? 'Iniciando sesión...' : 'Ingresar al Sistema' }}
+        </button>
+      </form>
+    }
+
+    <div class="login-ayuda">
+      <p class="ayuda-titulo">Credenciales de demostración</p>
+      <div class="ayuda-chips">
+        <span class="chip"><strong>Admin</strong> <span class="chip-pin">PIN 1111</span><small>admin / admin123</small></span>
+        <span class="chip"><strong>Mesero</strong> <span class="chip-pin">PIN 2222</span><small>mesero1 / mesero123</small></span>
+        <span class="chip"><strong>Bartender</strong> <span class="chip-pin">PIN 3333</span><small>bartender1 / barra123</small></span>
+        <span class="chip"><strong>Cajero</strong> <span class="chip-pin">PIN 4444</span><small>cajero1 / caja123</small></span>
+      </div>
+    </div>
+  </div>
+</div>

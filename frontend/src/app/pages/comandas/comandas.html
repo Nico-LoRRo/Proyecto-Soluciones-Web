@@ -1,0 +1,246 @@
+<div class="comandas-layout">
+  <!-- COLUMNA IZQUIERDA: Catálogo de Tragos y Bebidas -->
+  <div class="catalogo-columna">
+    <!-- Barra superior de selección de mesa -->
+    <div class="mesa-selector-barra">
+      <div class="zona-destino">
+      @if (!modoSinMesa()) {
+        <div class="selector-grupo">
+          <label for="selectMesa">Mesa de Destino:</label>
+          <select
+            id="selectMesa"
+            [ngModel]="mesaSeleccionadaId()"
+            (ngModelChange)="seleccionarMesa($event)">
+            <option [ngValue]="null">-- Selecciona una mesa --</option>
+            @for (m of mesas(); track m.id) {
+              <option [ngValue]="m.id">
+                {{ m.numeroMesa }} (Cap: {{ m.capacidad }} | {{ m.estado }})
+              </option>
+            }
+          </select>
+        </div>
+      } @else {
+        <div class="selector-grupo">
+          <label for="refCliente">Nombre / Referencia del cliente <span class="obligatorio">*</span></label>
+          <input
+            id="refCliente"
+            type="text"
+            maxlength="80"
+            placeholder="Ej. Barra - Carlos / Polo negro"
+            [ngModel]="referenciaCliente()"
+            (ngModelChange)="referenciaCliente.set($event)" />
+        </div>
+      }
+
+      @if (!modoSinMesa() && mesaSeleccionadaId()) {
+        <div class="comensales-grupo">
+          <label for="numComensales">Comensales:</label>
+          <input
+            id="numComensales"
+            type="number"
+            min="1"
+            max="30"
+            [ngModel]="comensales()"
+            (ngModelChange)="comensales.set($event)" />
+        </div>
+      }
+      </div>
+
+      <!-- Zona 2: modo de pedido (pill compacta) -->
+      <div class="zona-modo">
+        <span class="etiqueta-modo">Modo</span>
+        <button
+          type="button"
+          class="btn-modo-sin-mesa"
+          [class.activo]="modoSinMesa()"
+          [attr.aria-pressed]="modoSinMesa()"
+          [title]="modoSinMesa() ? 'Volver a pedido en mesa' : 'Pedido en Barra (Sin Mesa)'"
+          (click)="alternarModoSinMesa()">
+          {{ modoSinMesa() ? '🪑 Con Mesa' : '⚡ Sin Mesa' }}
+        </button>
+      </div>
+
+      <div class="busqueda-grupo">
+        <label for="buscarProd">🔍 Buscar trago o plato</label>
+        <input
+          id="buscarProd"
+          type="text"
+          placeholder="Ej. Chilcano, Corona, Gin..."
+          [ngModel]="busqueda()"
+          (ngModelChange)="busqueda.set($event)" />
+      </div>
+    </div>
+
+    <!-- Pestañas Táctiles de Categorías -->
+    <div class="categorias-chips">
+      <button
+        type="button"
+        class="chip-cat"
+        [class.activo]="categoriaSeleccionadaId() === null"
+        (click)="categoriaSeleccionadaId.set(null)">
+        🍸 Todas
+      </button>
+      @for (c of categorias(); track c.id) {
+        <button
+          type="button"
+          class="chip-cat"
+          [class.activo]="categoriaSeleccionadaId() === c.id"
+          (click)="categoriaSeleccionadaId.set(c.id)">
+          {{ c.nombre }}
+        </button>
+      }
+    </div>
+
+    <!-- Cuadrícula de Productos -->
+    @if (cargando()) {
+      <p class="cargando-texto">Cargando carta...</p>
+    } @else if (productosFiltrados().length === 0) {
+      <p class="sin-productos">No hay productos disponibles en esta categoría.</p>
+    } @else {
+      <div class="productos-grid">
+        @for (p of productosFiltrados(); track p.id) {
+          <div class="tarjeta-producto" (click)="agregarProducto(p)">
+            <div class="prod-encabezado">
+              <span class="prod-nombre">{{ p.nombre }}</span>
+              <span class="prod-categoria">{{ p.categoria?.nombre }}</span>
+            </div>
+
+            <div class="prod-pie">
+              <span class="prod-precio">S/ {{ p.precioVenta.toFixed(2) }}</span>
+              <span class="prod-stock" [class.stock-bajo]="p.stockActual <= p.stockMinimo">
+                Stock: {{ p.stockActual }}
+              </span>
+            </div>
+
+            <button type="button" class="btn btn-sm btn-agregar" (click)="$event.stopPropagation(); agregarProducto(p)">
+              + Añadir
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- COLUMNA DERECHA: Ticket / Comanda en Vivo -->
+  <div class="ticket-columna">
+    <div class="ticket-tarjeta">
+      <div class="ticket-cabecera">
+        <div>
+          <h3>Comanda Actual</h3>
+          <p class="ticket-destino">
+            @if (modoSinMesa()) {
+              ⚡ <strong>Pedido en Barra</strong>{{ referenciaCliente().trim() ? ' · ' + referenciaCliente().trim() : ' (falta la referencia)' }}
+            } @else if (mesaActual(); as m) {
+              📍 <strong>{{ m.numeroMesa }}</strong> ({{ m.estado }})
+            } @else {
+              <span class="sin-destino">⚠️ Selecciona una mesa destino</span>
+            }
+          </p>
+        </div>
+
+        @if (carrito().length > 0) {
+          <button type="button" class="btn-limpiar" (click)="limpiarCarrito()" title="Vaciar lista">
+            🗑
+          </button>
+        }
+      </div>
+
+      <!-- Alerta si la mesa ya tiene comanda activa acumulada -->
+      @if (comandaActivaMesa(); as orden) {
+        <div class="alerta-comanda-previa">
+          <span>Esta mesa ya tiene una orden abierta (#{{ orden.id }}) acumulando S/ {{ orden.totalAcumulado.toFixed(2) }}. Los tragos que envíes se sumarán a su cuenta.</span>
+          <ul class="lista-comanda-previa">
+            @for (d of orden.detalles; track d.id) {
+              <li class="item-previo">
+                {{ d.cantidad }}x {{ d.producto.nombre }}
+                <span class="estado-item" [ngClass]="'estado-item-' + d.estadoPreparacion.toLowerCase()">{{ etiquetaEstado(d.estadoPreparacion) }}</span>
+                @if (d.estadoPreparacion === 'LISTO' && puedeEntregar()) {
+                  <button type="button" class="btn-entregar-inline" (click)="entregarItem(d)" [disabled]="entregandoIds().has(d.id)">✓ Entregar</button>
+                }
+                <button type="button" class="btn-eliminar-item" title="Anular ítem (PIN Admin)" (click)="abrirAnulacion('ITEM', d.id, d.producto.nombre)">×</button>
+              </li>
+            }
+          </ul>
+          <button type="button" class="btn btn-sm btn-peligro btn-cancelar-comanda" (click)="abrirAnulacion('COMANDA', orden.id, '#' + orden.id)">
+            Cancelar comanda completa
+          </button>
+        </div>
+      }
+
+      <!-- Lista de Ítems en Carrito -->
+      @if (carrito().length === 0) {
+        <div class="ticket-vacio">
+          <span>🧾</span>
+          <p>Toca cualquier trago del catálogo para añadirlo a la comanda.</p>
+        </div>
+      } @else {
+        <div class="ticket-items">
+          @for (item of carrito(); track item.producto.id) {
+            <div class="item-fila">
+              <div class="item-datos">
+                <span class="item-nombre">{{ item.producto.nombre }}</span>
+                <span class="item-precio-unit">S/ {{ item.producto.precioVenta.toFixed(2) }} c/u</span>
+
+                <!-- Input de notas de preparación -->
+                <input
+                  type="text"
+                  class="item-notas"
+                  placeholder="Nota: poco hielo, bien frío..."
+                  [ngModel]="item.notas"
+                  (ngModelChange)="actualizarNotas(item.producto.id, $event)" />
+              </div>
+
+              <div class="item-acciones">
+                <div class="cantidad-controles">
+                  <button type="button" class="btn-qty" (click)="modificarCantidad(item.producto.id, -1)">-</button>
+                  <span class="qty-valor">{{ item.cantidad }}</span>
+                  <button type="button" class="btn-qty" (click)="modificarCantidad(item.producto.id, 1)">+</button>
+                </div>
+
+                <span class="item-subtotal">
+                  S/ {{ (item.cantidad * item.producto.precioVenta).toFixed(2) }}
+                </span>
+
+                <button type="button" class="btn-eliminar-item" (click)="eliminarItem(item.producto.id)">
+                  ×
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Totales y Botón Enviar -->
+        <div class="ticket-totales">
+          <div class="total-renglon">
+            <span>Total Ítems:</span>
+            <strong>{{ totalItems() }}</strong>
+          </div>
+          <div class="total-renglon total-monto-destacado">
+            <span>Total a Enviar:</span>
+            <strong>S/ {{ totalMonto().toFixed(2) }}</strong>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-exito btn-enviar-barra"
+            (click)="enviarComanda()"
+            [disabled]="enviando() || carrito().length === 0">
+            {{ enviando() ? 'Enviando a Barra...' : '🚀 Enviar a Barra / Cocina' }}
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</div>
+
+<!-- Anulación con PIN de Administrador (componente reutilizable, el mismo de Caja) -->
+@if (anulacion(); as a) {
+  <app-modal-pin-admin
+    [titulo]="(a.tipo === 'ITEM' ? 'Anular ítem: ' : 'Cancelar comanda ') + a.nombre"
+    descripcion="Esta acción repone el stock y requiere el PIN de un Administrador."
+    textoConfirmar="Confirmar anulación"
+    placeholderMotivo="Ej. Cliente se arrepintió, error al tomar el pedido"
+    [procesando]="anulando()"
+    (confirmar)="confirmarAnulacion($event)"
+    (cancelar)="anulacion.set(null)" />
+}

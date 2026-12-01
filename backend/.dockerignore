@@ -1,0 +1,12 @@
+target/
+.git/
+.gitignore
+.settings/
+.classpath
+.project
+*.db
+*.db-wal
+*.db-shm
+*.log
+.DS_Store
+HELP.md

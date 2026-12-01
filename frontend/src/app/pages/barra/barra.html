@@ -1,0 +1,209 @@
+<div class="kds-contenedor">
+  <!-- Cabecera KDS de Barra -->
+  <div class="kds-cabecera">
+    <div>
+      <h2>Pantalla KDS · Barra y Cocina</h2>
+      <p class="kds-subtitulo">{{ resumenCola() }}</p>
+    </div>
+
+    <div class="kds-acciones">
+      <span class="pulso-en-vivo">● En Vivo (10s)</span>
+      @if (puedeOperar()) {
+        <button type="button" class="btn-secundario btn-agotados" (click)="abrirPanelDisponibilidad()">
+          🚫 Agotados
+          @if (totalAgotados() > 0) {
+            <span class="contador-agotados">{{ totalAgotados() }}</span>
+          }
+        </button>
+      }
+      <button type="button" class="btn-secundario" (click)="cargarColaBarra()" [disabled]="cargando()">
+        🔄 Refrescar
+      </button>
+    </div>
+  </div>
+
+  <!-- Selector de estación: cada equipo ve solo lo suyo -->
+  <div class="selector-estacion" role="group" aria-label="Estación de preparación">
+    <button type="button" class="estacion-btn" [class.activo]="estacionFiltro() === 'TODAS'" (click)="estacionFiltro.set('TODAS')">
+      Todas ({{ items().length }})
+    </button>
+    <button type="button" class="estacion-btn" [class.activo]="estacionFiltro() === 'BARRA'" (click)="estacionFiltro.set('BARRA')">
+      🍸 Solo Barra ({{ totalBarra() }})
+    </button>
+    <button type="button" class="estacion-btn" [class.activo]="estacionFiltro() === 'COCINA'" (click)="estacionFiltro.set('COCINA')">
+      🍔 Solo Cocina ({{ totalCocina() }})
+    </button>
+  </div>
+
+  <!-- Métricas KDS (de la estación seleccionada) -->
+  <div class="metricas-kds">
+    <div class="tarjeta-kds">
+      <span class="num-kds">{{ totalCola() }}</span>
+      <span class="txt-kds">En Cola</span>
+    </div>
+    <div class="tarjeta-kds kds-pendientes">
+      <span class="num-kds">{{ pendientes() }}</span>
+      <span class="txt-kds">Pendientes (Gris)</span>
+    </div>
+    <div class="tarjeta-kds kds-preparando">
+      <span class="num-kds">{{ enPreparacion() }}</span>
+      <span class="txt-kds">En Preparación (Azul)</span>
+    </div>
+    <div class="tarjeta-kds kds-listos">
+      <span class="num-kds">{{ listos() }}</span>
+      <span class="txt-kds">Listos por entregar (Verde)</span>
+    </div>
+  </div>
+
+  <!-- Filtros Rápidos -->
+  <div class="filtros-kds">
+    <button
+      type="button"
+      class="filtro-btn"
+      [class.activo]="filtro() === 'TODOS'"
+      (click)="filtro.set('TODOS')">
+      Todos ({{ totalCola() }})
+    </button>
+    <button
+      type="button"
+      class="filtro-btn"
+      [class.activo]="filtro() === 'PENDIENTE'"
+      (click)="filtro.set('PENDIENTE')">
+      Pendientes ({{ pendientes() }})
+    </button>
+    <button
+      type="button"
+      class="filtro-btn"
+      [class.activo]="filtro() === 'EN_PREPARACION'"
+      (click)="filtro.set('EN_PREPARACION')">
+      En Preparación ({{ enPreparacion() }})
+    </button>
+    <button
+      type="button"
+      class="filtro-btn"
+      [class.activo]="filtro() === 'LISTO'"
+      (click)="filtro.set('LISTO')">
+      Listos por entregar ({{ listos() }})
+    </button>
+  </div>
+
+  <!-- Cuadrícula de Tickets FIFO -->
+  @if (cargando() && items().length === 0) {
+    <p class="cargando-texto">Sincronizando pedidos de barra...</p>
+  } @else if (itemsFiltrados().length === 0) {
+    <div class="sin-pedidos">
+      <span class="icono-libre">{{ estacionFiltro() === 'COCINA' ? '🍔' : '🍸' }}</span>
+      <h3>¡{{ estacionFiltro() === 'COCINA' ? 'Cocina' : estacionFiltro() === 'BARRA' ? 'Barra' : 'Todo' }} al día!</h3>
+      <p>No hay pedidos pendientes en este momento.</p>
+    </div>
+  } @else {
+    <div class="cuadricula-kds">
+      @for (item of itemsFiltrados(); track item.id) {
+        <div class="ticket-kds" [ngClass]="'estado-' + item.estadoPreparacion.toLowerCase()"
+             [class.alerta-retardo]="item.estadoPreparacion !== 'LISTO' && esRetardoCritico(item.fechaHoraEnvio)">
+          <div class="ticket-header">
+            <span class="ticket-orden">{{ destino(item) }} · #{{ item.id }}</span>
+            <span class="ticket-espera" [class.espera-critica]="item.estadoPreparacion !== 'LISTO' && esRetardoCritico(item.fechaHoraEnvio)">
+              ⏱ Hace {{ calcularMinutosEspera(item.fechaHoraEnvio) }} min
+            </span>
+          </div>
+          <div class="ticket-chips">
+            <span class="chip-estacion" [class.chip-cocina]="estacionDe(item) === 'COCINA'">
+              {{ estacionDe(item) === 'COCINA' ? '🍔 COCINA' : '🍸 BARRA' }}
+            </span>
+            @if (esPagado(item)) {
+              <span class="pill-pagado" title="Venta cobrada en caja: preparar y entregar">✓ PAGADO · ENTREGAR</span>
+            }
+          </div>
+
+          <div class="ticket-cuerpo">
+            <div class="trago-linea">
+              <span class="trago-cantidad">{{ item.cantidad }}x</span>
+              <span class="trago-nombre">{{ item.producto.nombre }}</span>
+            </div>
+
+            @if (item.notasPreparacion) {
+              <div class="ticket-notas">
+                <strong>Nota:</strong> {{ item.notasPreparacion }}
+              </div>
+            }
+
+            <div class="ticket-estado-badge">
+              <span class="badge" [ngClass]="{
+                'badge-pendiente': item.estadoPreparacion === 'PENDIENTE',
+                'badge-preparando': item.estadoPreparacion === 'EN_PREPARACION',
+                'badge-listo': item.estadoPreparacion === 'LISTO'
+              }">
+                {{ item.estadoPreparacion }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Botón Táctil de Avance de Estado -->
+          <div class="ticket-pie">
+            @if (!puedeOperar()) {
+              <div class="despachado-texto">En cola (solo lectura)</div>
+            } @else if (item.estadoPreparacion === 'PENDIENTE') {
+              <button type="button" class="btn btn-kds-accion btn-aviso" (click)="avanzarEstado(item)" [disabled]="procesandoIds().has(item.id)">
+                ▶ Iniciar Preparación
+              </button>
+            } @else if (item.estadoPreparacion === 'EN_PREPARACION') {
+              <button type="button" class="btn btn-kds-accion btn-exito" (click)="avanzarEstado(item)" [disabled]="procesandoIds().has(item.id)">
+                ✓ Marcar Listo
+              </button>
+            } @else if (item.estadoPreparacion === 'LISTO') {
+              <button type="button" class="btn btn-kds-accion btn-despachar" (click)="entregar(item)" [disabled]="procesandoIds().has(item.id)">
+                {{ procesandoIds().has(item.id) ? 'Registrando entrega...' : '✓ Despachar / Entregar' }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- Disponibilidad de la carta en panel lateral (la cola KDS sigue visible detrás) -->
+<app-panel-lateral
+  [abierto]="panelDisponibilidad()"
+  titulo="Disponibilidad de la carta"
+  [subtitulo]="(estacionFiltro() === 'TODAS' ? 'Barra y Cocina' : estacionFiltro() === 'BARRA' ? 'Solo Barra' : 'Solo Cocina') + ' · ' + totalAgotados() + ' agotado' + (totalAgotados() === 1 ? '' : 's') + ' en total'"
+  ancho="420px"
+  (cerrar)="cerrarPanelDisponibilidad()">
+  <div class="disp-filtros">
+    <input
+      type="search"
+      aria-label="Buscar producto"
+      placeholder="🔎 Buscar producto o categoría"
+      [ngModel]="busquedaDisp()"
+      (ngModelChange)="busquedaDisp.set($event)" />
+    <label class="disp-check">
+      <input type="checkbox" [ngModel]="soloAgotados()" (ngModelChange)="soloAgotados.set($event)" />
+      Solo agotados
+    </label>
+  </div>
+
+  <ul class="lista-disponibilidad">
+    @for (p of productosPanel(); track p.id) {
+      <li class="fila-disp" [class.fila-agotada]="!p.disponible">
+        <div class="disp-datos">
+          <strong>{{ p.nombre }}</strong>
+          <small>{{ p.categoria?.nombre }} · Stock {{ p.stockActual }}</small>
+        </div>
+        <button
+          type="button"
+          class="btn-disp"
+          [class.disp-on]="p.disponible"
+          [disabled]="cambiandoDisp().has(p.id)"
+          [attr.aria-pressed]="!p.disponible"
+          [attr.aria-label]="(p.disponible ? 'Marcar agotado: ' : 'Reactivar: ') + p.nombre"
+          (click)="alternarDisponibilidad(p)">
+          {{ p.disponible ? '✓ Disponible' : '✗ Agotado' }}
+        </button>
+      </li>
+    } @empty {
+      <li class="disp-vacio">{{ productos().length === 0 ? 'Cargando carta...' : 'No hay productos con este filtro.' }}</li>
+    }
+  </ul>
+  <p class="disp-ayuda">Toca un producto para marcarlo agotado o reactivarlo. Los meseros dejan de verlo al instante en Pedidos.</p>
+</app-panel-lateral>

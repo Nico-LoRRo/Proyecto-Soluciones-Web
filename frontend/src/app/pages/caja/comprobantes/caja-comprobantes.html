@@ -1,0 +1,156 @@
+<div class="comprobantes-contenedor">
+  <div class="comprobantes-cabecera">
+    <div>
+      <h2>Comprobantes emitidos</h2>
+      <p class="comprobantes-subtitulo">Anular requiere PIN de Administrador y solo aplica a comprobantes del turno abierto.</p>
+    </div>
+    <button type="button" class="btn btn-secundario" [disabled]="cargando()" (click)="cargar()">
+      {{ cargando() ? 'Actualizando...' : '🔄 Actualizar' }}
+    </button>
+  </div>
+
+  <!-- Filtros -->
+  <div class="filtros-comprobantes">
+    <input
+      type="search"
+      class="buscador"
+      aria-label="Buscar comprobante"
+      placeholder="🔎 Número, cliente, DNI / RUC o referencia"
+      [ngModel]="busqueda()"
+      (ngModelChange)="cambiarFiltro(() => busqueda.set($event))" />
+
+    <div class="filtros-pastillas" role="group" aria-label="Periodo">
+      <button type="button" class="filtro-btn" [class.activo]="periodo() === 'TURNO'" [disabled]="!turnoAbierto()"
+              [attr.title]="turnoAbierto() ? null : 'No hay un turno abierto'"
+              (click)="cambiarFiltro(() => periodo.set('TURNO'))">Turno actual</button>
+      <button type="button" class="filtro-btn" [class.activo]="periodo() === 'HOY'" (click)="cambiarFiltro(() => periodo.set('HOY'))">Hoy</button>
+      <button type="button" class="filtro-btn" [class.activo]="periodo() === 'TODAS'" (click)="cambiarFiltro(() => periodo.set('TODAS'))">Todas</button>
+    </div>
+
+    <select aria-label="Tipo de comprobante" [ngModel]="filtroTipo()" (ngModelChange)="cambiarFiltro(() => filtroTipo.set($event))">
+      <option value="TODOS">Todos los tipos</option>
+      <option value="BOLETA">Boletas</option>
+      <option value="FACTURA">Facturas</option>
+      <option value="TICKET_VENTA">Tickets</option>
+    </select>
+
+    <select aria-label="Estado" [ngModel]="filtroEstado()" (ngModelChange)="cambiarFiltro(() => filtroEstado.set($event))">
+      <option value="TODOS">Emitidas y anuladas</option>
+      <option value="EMITIDA">Solo emitidas</option>
+      <option value="ANULADA">Solo anuladas</option>
+    </select>
+  </div>
+
+  <!-- Resumen del filtro -->
+  <div class="resumen-comprobantes">
+    <span><strong>{{ resumen().cantidad }}</strong> comprobantes</span>
+    <span>Total válido: <strong>S/ {{ resumen().total.toFixed(2) }}</strong></span>
+    @if (resumen().anuladas > 0) {
+      <span class="resumen-anuladas">{{ resumen().anuladas }} anulado{{ resumen().anuladas === 1 ? '' : 's' }}</span>
+    }
+  </div>
+
+  <!-- Lista -->
+  <div class="lista-comprobantes">
+    @if (cargando() && ventas().length === 0) {
+      <p class="vacio">Cargando comprobantes...</p>
+    } @else if (filtradas().length === 0) {
+      <p class="vacio">No hay comprobantes con estos filtros.</p>
+    } @else {
+      <div class="tabla-scroll">
+        <table class="tabla-comprobantes">
+          <thead>
+            <tr>
+              <th>Comprobante</th>
+              <th>Fecha / Hora</th>
+              <th>Cliente</th>
+              <th>Total</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of visibles(); track v.id) {
+              <tr class="fila-comprobante" [class.fila-activa]="seleccionada()?.id === v.id" tabindex="0"
+                  (click)="abrir(v)" (keydown.enter)="abrir(v)">
+                <td>
+                  <strong>{{ v.serieComprobante }}-{{ v.numeroComprobante }}</strong>
+                  <small class="tipo-comprobante">{{ etiqueta(v.tipoComprobante) }}</small>
+                </td>
+                <td>{{ v.fechaHoraEmision | date:'short' }}</td>
+                <td>
+                  {{ v.nombreCliente || v.pedido?.referenciaCliente || '—' }}
+                  @if (v.numeroDocumentoCliente) {
+                    <small class="doc-cliente">{{ v.tipoDocumentoCliente }} {{ v.numeroDocumentoCliente }}</small>
+                  }
+                </td>
+                <td [class.monto-anulado]="v.estado === 'ANULADA'"><strong>S/ {{ v.totalVenta.toFixed(2) }}</strong></td>
+                <td>
+                  <span class="badge" [class.badge-libre]="v.estado !== 'ANULADA'" [class.badge-ocupada]="v.estado === 'ANULADA'">{{ v.estado }}</span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (filtradas().length > visibles().length) {
+        <div class="ver-mas">
+          <span>Mostrando {{ visibles().length }} de {{ filtradas().length }}</span>
+          <button type="button" class="btn btn-secundario" (click)="verMas()">Ver más</button>
+        </div>
+      }
+    }
+  </div>
+</div>
+
+<!-- Detalle en panel lateral: la lista sigue visible detrás -->
+<app-panel-lateral
+  [abierto]="seleccionada() !== null"
+  [titulo]="seleccionada() ? seleccionada()!.serieComprobante + '-' + seleccionada()!.numeroComprobante : ''"
+  [subtitulo]="seleccionada() ? etiqueta(seleccionada()!.tipoComprobante) : null"
+  (cerrar)="cerrarPanel()">
+  @if (seleccionada(); as v) {
+    <app-comprobante [venta]="v" />
+
+    <div class="detalle-extra no-imprimir">
+      <h4>Pagos</h4>
+      <ul class="lista-pagos">
+        @for (p of v.pagos; track p.id) {
+          <li>
+            <span>{{ etiquetaMetodo(p.metodoPago) }}</span>
+            <strong>S/ {{ p.montoPagado.toFixed(2) }}</strong>
+            @if (p.vueltoEntregado) { <small>Vuelto S/ {{ p.vueltoEntregado.toFixed(2) }}</small> }
+            @if (p.referenciaOperacion) { <small>Op. {{ p.referenciaOperacion }}</small> }
+          </li>
+        }
+      </ul>
+      @if (v.pedido?.mesa) {
+        <p class="dato-extra">Mesa: <strong>{{ v.pedido?.mesa?.numeroMesa }}</strong></p>
+      } @else if (v.pedido?.referenciaCliente) {
+        <p class="dato-extra">Referencia: <strong>{{ v.pedido?.referenciaCliente }}</strong></p>
+      }
+      @if (v.estado === 'EMITIDA' && !puedeAnular(v)) {
+        <p class="dato-extra aviso">Solo se pueden anular comprobantes del turno de caja abierto.</p>
+      }
+    </div>
+  }
+
+  <ng-container ngProjectAs="[pie]">
+    @if (seleccionada(); as v) {
+      @if (puedeAnular(v)) {
+        <button type="button" class="btn btn-peligro" (click)="anulando.set(v)">Anular</button>
+      }
+      <button type="button" class="btn btn-secundario" (click)="imprimir()">🖨 Imprimir</button>
+    }
+  </ng-container>
+</app-panel-lateral>
+
+<!-- Anulación con PIN de Administrador (componente reutilizable) -->
+@if (anulando(); as va) {
+  <app-modal-pin-admin
+    [titulo]="'Anular ' + etiqueta(va.tipoComprobante)"
+    [descripcion]="va.serieComprobante + '-' + va.numeroComprobante + ' · S/ ' + va.totalVenta.toFixed(2) + '. Se devolverá el stock, se descontará el monto de la caja del turno y quedará registrado en la auditoría.'"
+    textoConfirmar="Anular comprobante"
+    [procesando]="procesandoAnulacion()"
+    (confirmar)="confirmarAnulacion($event)"
+    (cancelar)="anulando.set(null)" />
+}

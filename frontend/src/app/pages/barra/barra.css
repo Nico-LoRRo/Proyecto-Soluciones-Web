@@ -1,0 +1,370 @@
+.kds-contenedor {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.kds-cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.kds-cabecera h2 {
+  margin: 0;
+}
+
+.kds-subtitulo {
+  color: var(--texto-secundario);
+  margin: 0.25rem 0 0;
+  font-size: 0.95rem;
+}
+
+.kds-acciones {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Métricas KDS */
+.metricas-kds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 1rem;
+}
+
+.tarjeta-kds {
+  background: var(--bg-superficie);
+  border: 1px solid var(--color-borde-suave);
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-sm);
+}
+
+.tarjeta-kds {
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.num-kds {
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-principal);
+}
+
+.txt-kds {
+  font-size: 0.84rem;
+  color: var(--texto-secundario);
+  font-weight: 600;
+}
+
+.kds-pendientes .num-kds { color: var(--texto-secundario); }
+.kds-preparando .num-kds { color: var(--color-aviso); }
+.kds-listos .num-kds { color: var(--color-exito); }
+
+/* Selector de estación y filtros: pastillas compartidas en styles.css */
+.selector-estacion { margin-bottom: 0.75rem; }
+
+/* Botón "Agotados" con contador */
+.btn-agotados { gap: 0.45rem; }
+
+.contador-agotados {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 0.4rem;
+  border-radius: var(--radio-full);
+  background: var(--color-peligro);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Disponibilidad en panel lateral */
+.disp-filtros {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.disp-filtros input[type="search"] { margin: 0; flex: 1; }
+
+.disp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}
+
+.lista-disponibilidad {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.fila-disp {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-borde-suave);
+  border-radius: 12px;
+}
+
+.fila-disp.fila-agotada {
+  background: var(--color-peligro-suave);
+  border-color: var(--color-peligro-borde);
+}
+
+.disp-datos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.disp-datos small { color: var(--texto-secundario); font-variant-numeric: tabular-nums; }
+
+.btn-disp {
+  flex: none;
+  min-width: 118px;
+  padding: 0.42rem 0.8rem;
+  border-radius: var(--radio-full);
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: var(--color-peligro);
+  box-shadow: none;
+}
+
+.btn-disp.disp-on {
+  background: var(--color-exito-suave);
+  color: var(--color-exito-texto);
+}
+
+.btn-disp:hover:not(:disabled) { background: var(--color-peligro-hover); box-shadow: none; transform: none; }
+.btn-disp.disp-on:hover:not(:disabled) { background: var(--color-exito-borde); color: var(--color-exito-texto); }
+
+.disp-vacio,
+.disp-ayuda {
+  color: var(--texto-secundario);
+  font-size: 0.84rem;
+}
+
+.disp-vacio { padding: 1.5rem 0; text-align: center; }
+.disp-ayuda { margin: 1rem 0 0; }
+
+/* Cuadrícula de tickets */
+.cuadricula-kds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 1.25rem;
+}
+
+.ticket-kds {
+  background: var(--bg-superficie);
+  border-radius: 18px;
+  border: 1px solid var(--color-borde-suave);
+  border-top: 4px solid var(--texto-atenuado);
+  box-shadow: var(--sombra-md);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  transition: transform 0.25s var(--ease-out-expo), box-shadow 0.25s;
+}
+
+.ticket-kds:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sombra-lg);
+}
+
+.ticket-kds.estado-en_preparacion { border-top-color: var(--color-aviso); }
+.ticket-kds.estado-listo { border-top-color: var(--color-exito); }
+
+.ticket-kds.alerta-retardo {
+  border-top-color: var(--color-peligro);
+  animation: pulso 2.5s infinite;
+}
+
+/* Cabecera carbón cálido de alto contraste */
+.ticket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  background: var(--kds-cabecera);
+}
+
+.ticket-orden {
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.ticket-espera {
+  flex: none;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #1c1917;
+  background: #f5f5f4;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radio-full);
+}
+
+.ticket-espera.espera-critica {
+  color: #ffffff;
+  background: var(--color-peligro);
+}
+
+/* Chips del ticket: estación y estado de pago */
+.ticket-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.6rem 1rem 0;
+}
+
+.chip-estacion,
+.pill-pagado {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radio-full);
+}
+
+.chip-estacion {
+  background: var(--color-info-suave);
+  color: var(--color-info-texto);
+}
+
+.chip-estacion.chip-cocina {
+  background: var(--color-aviso-suave);
+  color: var(--color-aviso-texto);
+}
+
+.pill-pagado {
+  font-weight: 800;
+  background: var(--color-exito);
+  color: var(--texto-blanco);
+}
+
+.ticket-cuerpo {
+  padding: 1.15rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.trago-linea {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.trago-cantidad {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primario);
+}
+
+.trago-nombre {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--texto-principal);
+}
+
+/* Notas tipo post-it crema */
+.ticket-notas {
+  background: var(--color-aviso-suave);
+  color: var(--color-aviso-texto);
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  border-left: 3px solid #f59e0b;
+}
+
+.badge-pendiente {
+  background: var(--bg-destacado);
+  color: var(--texto-secundario);
+  border: 1px solid var(--color-borde);
+}
+
+.badge-preparando {
+  background: var(--color-aviso-suave);
+  color: var(--color-aviso-texto);
+  border: 1px solid rgba(217, 119, 6, 0.22);
+}
+
+.badge-listo {
+  background: var(--color-exito-suave);
+  color: var(--color-exito-texto);
+  border: 1px solid rgba(5, 150, 105, 0.2);
+}
+
+.ticket-pie {
+  padding: 0.85rem 1rem;
+  border-top: 1px solid var(--color-borde-suave);
+  background: var(--bg-sutil);
+}
+
+/* Acciones táctiles: iniciar (ámbar), listo (esmeralda), despachar (teal) */
+.btn-kds-accion {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+.btn-despachar {
+  background: #0d9488;
+  color: var(--texto-blanco);
+  box-shadow: 0 4px 10px -4px rgba(13, 148, 136, 0.45);
+}
+
+.btn-despachar:hover:not(:disabled) {
+  background: #0f766e;
+}
+
+.despachado-texto {
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--color-exito);
+}
+
+.sin-pedidos {
+  text-align: center;
+  padding: 4rem 1rem;
+  color: var(--texto-secundario);
+}
+
+.icono-libre {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-exito-suave);
+  font-size: 2.2rem;
+}

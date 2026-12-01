@@ -1,0 +1,12 @@
+.pin-descripcion {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  color: var(--texto-secundario);
+}
+
+.pin-error {
+  margin: 0.6rem 0 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-peligro-texto);
+}

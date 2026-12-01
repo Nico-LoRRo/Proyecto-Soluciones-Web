@@ -1,0 +1,116 @@
+package com.percy.cursos.service;
+
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.percy.cursos.dto.ProductoDTO;
+import com.percy.cursos.exception.ConflictException;
+import com.percy.cursos.exception.ResourceNotFoundException;
+import com.percy.cursos.model.Categoria;
+import com.percy.cursos.model.Producto;
+import com.percy.cursos.repository.CategoriaRepository;
+import com.percy.cursos.repository.ProductoRepository;
+
+@Service
+@Transactional
+public class ProductoService {
+
+    private final ProductoRepository productoRepository;
+    private final CategoriaRepository categoriaRepository;
+
+    public ProductoService(ProductoRepository productoRepository, CategoriaRepository categoriaRepository) {
+        this.productoRepository = productoRepository;
+        this.categoriaRepository = categoriaRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Producto> listarTodos() {
+        return productoRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Producto> listarDisponibles() {
+        return productoRepository.findByDisponibleTrue();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Producto> listarPorCategoria(Integer categoriaId) {
+        return productoRepository.findByCategoriaIdAndDisponibleTrue(categoriaId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Producto> buscarPorNombre(String filtro) {
+        return productoRepository.buscarPorNombre(filtro);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Producto> obtenerProductosConStockBajo() {
+        return productoRepository.findProductosConStockBajo();
+    }
+
+    @Transactional(readOnly = true)
+    public Producto obtenerPorId(Integer id) {
+        return productoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado con ID: " + id));
+    }
+
+    public Producto crear(ProductoDTO dto) {
+        Categoria cat = categoriaRepository.findById(dto.getCategoriaId())
+                .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada con ID: " + dto.getCategoriaId()));
+
+        Producto p = new Producto();
+        p.setCategoria(cat);
+        p.setNombre(dto.getNombre());
+        p.setDescripcion(dto.getDescripcion());
+        p.setImagenUrl(dto.getImagenUrl());
+        p.setPrecioVenta(dto.getPrecioVenta());
+        p.setCostoReferencial(dto.getCostoReferencial());
+        p.setStockActual(dto.getStockActual() != null ? dto.getStockActual() : 0);
+        p.setStockMinimo(dto.getStockMinimo() != null ? dto.getStockMinimo() : 5);
+        p.setDisponible(dto.getDisponible() != null ? dto.getDisponible() : true);
+
+        return productoRepository.save(p);
+    }
+
+    public Producto actualizar(Integer id, ProductoDTO dto) {
+        Producto p = obtenerPorId(id);
+
+        if (dto.getCategoriaId() != null && !dto.getCategoriaId().equals(p.getCategoria().getId())) {
+            Categoria cat = categoriaRepository.findById(dto.getCategoriaId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada con ID: " + dto.getCategoriaId()));
+            p.setCategoria(cat);
+        }
+
+        p.setNombre(dto.getNombre());
+        p.setDescripcion(dto.getDescripcion());
+        p.setImagenUrl(dto.getImagenUrl());
+        p.setPrecioVenta(dto.getPrecioVenta());
+        p.setCostoReferencial(dto.getCostoReferencial());
+        if (dto.getStockActual() != null) p.setStockActual(dto.getStockActual());
+        if (dto.getStockMinimo() != null) p.setStockMinimo(dto.getStockMinimo());
+        if (dto.getDisponible() != null) p.setDisponible(dto.getDisponible());
+
+        return productoRepository.save(p);
+    }
+
+    public Producto cambiarDisponibilidad(Integer id, boolean disponible) {
+        Producto p = obtenerPorId(id);
+        p.setDisponible(disponible);
+        return productoRepository.save(p);
+    }
+
+    public Producto ajustarStock(Integer id, int delta) {
+        Producto p = obtenerPorId(id);
+        int nuevoStock = p.getStockActual() + delta;
+        if (nuevoStock < 0) {
+            throw new ConflictException("Stock insuficiente para '" + p.getNombre() + "'. Stock actual: " + p.getStockActual());
+        }
+        p.setStockActual(nuevoStock);
+        if (nuevoStock == 0) {
+            p.setDisponible(false); // Bloqueo automático si llega a 0
+        } else if (nuevoStock > 0 && !Boolean.TRUE.equals(p.getDisponible())) {
+            p.setDisponible(true); // Reactivación automática al reabastecer
+        }
+        return productoRepository.save(p);
+    }
+}

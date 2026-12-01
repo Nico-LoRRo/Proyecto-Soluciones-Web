@@ -1,0 +1,346 @@
+<div class="dashboard-contenedor">
+  <!-- 1. HERO BANNER DE BIENVENIDA -->
+  <header class="dashboard-hero">
+    <div class="hero-texto">
+      <h2>{{ obtenerSaludo() }}, {{ auth.sesion()?.username }} 👋</h2>
+      <p class="hero-subtitulo">
+        @if (turno()?.estado === 'ABIERTO') {
+          Turno abierto desde las {{ turno()!.fechaApertura | date:'HH:mm' }} · {{ totalTickets() }} {{ totalTickets() === 1 ? 'venta' : 'ventas' }}
+        } @else {
+          Caja cerrada · abre un turno para empezar a vender
+        }
+      </p>
+    </div>
+
+    <div class="hero-acciones">
+      <button type="button" class="btn-refrescar" (click)="cargarDatosDashboard()" [disabled]="cargando()">
+        🔄 Sincronizar
+      </button>
+      @if (!auth.esBartender()) {
+        <button type="button" class="btn-accion-rapida" (click)="irAComanda()">
+          ⚡ Nueva Comanda
+        </button>
+      }
+    </div>
+  </header>
+
+  <!-- 2. GRID DE 4 TARJETAS KPI DE ALTO IMPACTO -->
+  <section class="kpi-grid">
+    <!-- KPI 1: Facturación -->
+    <article class="tarjeta-kpi kpi-ventas">
+      <div class="kpi-cabecera">
+        <span class="kpi-etiqueta">Facturación del Turno</span>
+        <span class="kpi-icono">💰</span>
+      </div>
+      <div class="kpi-cuerpo">
+        @if (verFinanzas()) {
+        <span class="kpi-valor">S/ {{ totalVentasMonto().toFixed(2) }}</span>
+        <div class="kpi-pie">
+          <span class="badge-kpi-sub">
+            🧾 {{ totalTickets() }} tickets cobrados
+          </span>
+          <span class="kpi-secundario">
+            Promedio: S/ {{ ticketPromedio().toFixed(2) }}
+          </span>
+        </div>
+        } @else {
+        <span class="kpi-valor">—</span>
+        <div class="kpi-pie"><span class="kpi-secundario">Visible solo para el Administrador</span></div>
+        }
+      </div>
+    </article>
+
+    <!-- KPI 2: Ocupación de Mesas -->
+    <article class="tarjeta-kpi kpi-ocupacion">
+      <div class="kpi-cabecera">
+        <span class="kpi-etiqueta">Ocupación del Salón</span>
+        <span class="kpi-icono">🪑</span>
+      </div>
+      <div class="kpi-cuerpo">
+        <div class="kpi-valor-fila">
+          <span class="kpi-valor">{{ porcentajeOcupacion() }}%</span>
+          <span class="kpi-subtexto">({{ mesasOcupadas() + mesasPidiendoCuenta() }} de {{ totalMesas() }} mesas)</span>
+        </div>
+        <!-- Barra de progreso interactiva -->
+        <div class="barra-progreso-fondo">
+          <div
+            class="barra-progreso-relleno"
+            [style.width.%]="porcentajeOcupacion()"
+            [ngClass]="{
+              'progreso-bajo': porcentajeOcupacion() < 50,
+              'progreso-medio': porcentajeOcupacion() >= 50 && porcentajeOcupacion() < 80,
+              'progreso-alto': porcentajeOcupacion() >= 80
+            }">
+          </div>
+        </div>
+        <div class="kpi-pie">
+          <span class="kpi-pill libre">● {{ mesasLibres() }} libres</span>
+          <span class="kpi-pill ocupada">● {{ mesasOcupadas() }} ocupadas</span>
+          <span class="kpi-pill cuenta">● {{ mesasPidiendoCuenta() }} cuenta</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- KPI 3: Cola de Barra KDS -->
+    <article class="tarjeta-kpi kpi-kds">
+      <div class="kpi-cabecera">
+        <span class="kpi-etiqueta">Despacho en Barra KDS</span>
+        <span class="kpi-icono">🍸</span>
+      </div>
+      <div class="kpi-cuerpo">
+        <span class="kpi-valor">{{ pedidosPendientesBarra() + pedidosEnPreparacion() }}</span>
+        <div class="kpi-pie">
+          <span class="kpi-pill pendiente">
+            ⏳ {{ pedidosPendientesBarra() }} pendientes
+          </span>
+          <span class="kpi-pill en-preparacion">
+            🔥 {{ pedidosEnPreparacion() }} preparando
+          </span>
+        </div>
+      </div>
+      @if (puedeBarra()) {
+        <button type="button" class="kpi-enlace" (click)="irABarra()">
+          Ver pantalla KDS →
+        </button>
+      }
+    </article>
+
+    <!-- KPI 4: Alertas de Inventario -->
+    <article class="tarjeta-kpi kpi-stock">
+      <div class="kpi-cabecera">
+        <span class="kpi-etiqueta">Salud de Inventario</span>
+        <span class="kpi-icono">🚨</span>
+      </div>
+      <div class="kpi-cuerpo">
+        <span class="kpi-valor" [class.texto-alerta]="stockBajo().length > 0">
+          {{ stockBajo().length }}
+        </span>
+        <div class="kpi-pie">
+          @if (stockBajo().length > 0) {
+            <span class="badge-alerta-critica">
+              ⚠️ Botellas en stock crítico
+            </span>
+          } @else {
+            <span class="badge-optimo">
+              ✓ Stock en niveles óptimos
+            </span>
+          }
+        </div>
+      </div>
+      @if (auth.esAdmin()) {
+        <a class="kpi-enlace" routerLink="/inventario/stock">
+          Revisar botellas →
+        </a>
+      }
+    </article>
+  </section>
+
+  <!-- 3. SECCIÓN MEDIA: TOP TRAGOS Y MÉTODOS DE PAGO -->
+  <section class="dashboard-seccion-doble">
+    <!-- Columna 1: Top 5 Tragos Más Vendidos -->
+    <div class="panel-card">
+      <div class="panel-cabecera">
+        <div>
+          <h3>🍸 Tragos y Bebidas Más Populares</h3>
+        </div>
+        @if (!auth.esBartender()) {
+          <button type="button" class="btn-panel-link" (click)="irAComanda()">Ver Carta</button>
+        }
+      </div>
+
+      @if (topTragos().length === 0) {
+        <div class="sin-datos-panel">
+          <p>Aún no se registran bebidas cobradas en el turno actual.</p>
+        </div>
+      } @else {
+        <div class="lista-top-tragos">
+          @for (item of topTragos(); track item.nombre) {
+            <div class="item-trago-fila">
+              <div class="trago-info">
+                <span class="trago-nombre">{{ item.nombre }}</span>
+                <span class="trago-cant">{{ item.cantidad }} servidos (S/ {{ item.total.toFixed(2) }})</span>
+              </div>
+              <div class="trago-barra-contenedor">
+                <div class="trago-barra-progreso" [style.width.%]="item.porcentaje"></div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- Columna 2: Distribución de Métodos de Pago -->
+    <div class="panel-card">
+      <div class="panel-cabecera">
+        <div>
+          <h3>💳 Flujo de Métodos de Pago</h3>
+        </div>
+        @if (puedeCaja()) {
+          <button type="button" class="btn-panel-link" (click)="irACaja()">Ir a Caja</button>
+        }
+      </div>
+
+      @if (!verFinanzas()) {
+        <div class="sin-datos-panel">
+          <p>Visible solo para el Administrador (arqueo ciego).</p>
+        </div>
+      } @else {
+      <div class="metodos-desglose">
+        <!-- Efectivo -->
+        <div class="metodo-item">
+          <div class="metodo-cab">
+            <span class="metodo-nombre">💵 Efectivo Físico</span>
+            <strong>S/ {{ totalesPorMetodo().efectivo.toFixed(2) }} ({{ totalesPorMetodo().pctEfectivo }}%)</strong>
+          </div>
+          <div class="metodo-barra-bg">
+            <div class="metodo-barra-fill fill-efectivo" [style.width.%]="totalesPorMetodo().pctEfectivo"></div>
+          </div>
+        </div>
+
+        <!-- Yape / Plin -->
+        <div class="metodo-item">
+          <div class="metodo-cab">
+            <span class="metodo-nombre">📱 Yape / Plin</span>
+            <strong>S/ {{ totalesPorMetodo().yape.toFixed(2) }} ({{ totalesPorMetodo().pctYape }}%)</strong>
+          </div>
+          <div class="metodo-barra-bg">
+            <div class="metodo-barra-fill fill-yape" [style.width.%]="totalesPorMetodo().pctYape"></div>
+          </div>
+        </div>
+
+        <!-- Tarjetas POS -->
+        <div class="metodo-item">
+          <div class="metodo-cab">
+            <span class="metodo-nombre">💳 Tarjeta (Visa / Mastercard)</span>
+            <strong>S/ {{ totalesPorMetodo().tarjeta.toFixed(2) }} ({{ totalesPorMetodo().pctTarjeta }}%)</strong>
+          </div>
+          <div class="metodo-barra-bg">
+            <div class="metodo-barra-fill fill-tarjeta" [style.width.%]="totalesPorMetodo().pctTarjeta"></div>
+          </div>
+        </div>
+      </div>
+      }
+    </div>
+  </section>
+
+  <!-- 4. SECCIÓN INFERIOR: FEED DE ACTIVIDAD RECIENTE Y ESTADO OPERATIVO -->
+  <section class="dashboard-seccion-doble">
+    <!-- Columna 1: Feed de Ventas Recientes -->
+    <div class="panel-card">
+      <div class="panel-cabecera">
+        <div>
+          <h3>🕒 Últimos Comprobantes Emitidos</h3>
+        </div>
+        @if (verFinanzas()) {
+          <a class="btn-panel-link" routerLink="/caja/comprobantes">Ver todos</a>
+        }
+      </div>
+
+      @if (!verFinanzas()) {
+        <div class="sin-datos-panel">
+          <p>Visible solo para el Administrador.</p>
+        </div>
+      } @else if (ventasRecientes().length === 0) {
+        <div class="sin-datos-panel">
+          <p>No se han registrado ventas en la sesión actual de caja.</p>
+        </div>
+      } @else {
+        <div class="tabla-contenedor">
+          <table class="tabla-dashboard">
+            <thead>
+              <tr>
+                <th>Comprobante</th>
+                <th>Mesa</th>
+                <th>Total</th>
+                <th>Tipo</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (v of ventasRecientes(); track v.id) {
+                <tr>
+                  <td>
+                    <strong>#{{ v.numeroComprobante || v.id }}</strong>
+                  </td>
+                  <td>{{ v.pedido?.mesa?.numeroMesa || 'Barra Rápida' }}</td>
+                  <td>
+                    <span class="monto-resaltado">S/ {{ v.totalVenta.toFixed(2) }}</span>
+                  </td>
+                  <td>
+                    <span class="badge badge-libre">{{ v.tipoComprobante }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    <!-- Columna 2: Estado del Turno y Accesos Directos -->
+    <div class="panel-card">
+      <div class="panel-cabecera">
+        <div>
+          <h3>⚡ Estado Operativo de Caja</h3>
+        </div>
+      </div>
+
+      <div class="estado-turno-bloque">
+        @if (turno(); as t) {
+          <div class="turno-info-box">
+            <div class="turno-estado-linea">
+              <span class="badge badge-libre">● Turno Abierto</span>
+              <span class="turno-fecha">{{ t.fechaApertura | date:'short' }}</span>
+            </div>
+            <div class="turno-montos-grid">
+              <div>
+                <span class="label-turno">Fondo Inicial:</span>
+                <strong>S/ {{ t.fondoInicial.toFixed(2) }}</strong>
+              </div>
+              @if (verFinanzas() && t.totalEfectivoSistema != null) {
+              <div>
+                <span class="label-turno">Efectivo en Caja:</span>
+                <strong>S/ {{ (t.fondoInicial + t.totalEfectivoSistema).toFixed(2) }}</strong>
+              </div>
+              }
+            </div>
+          </div>
+        } @else {
+          <div class="turno-cerrado-box">
+            <span class="badge badge-ocupada">● Caja Cerrada</span>
+            <p>Se requiere realizar la apertura de turno con fondo inicial.</p>
+            @if (puedeCaja()) {
+              <button type="button" class="btn btn-exito btn-sm" (click)="irACaja()">
+                Abrir Turno Ahora
+              </button>
+            }
+          </div>
+        }
+
+        <div class="accesos-directos-grid">
+          @if (!auth.esBartender()) {
+            <button type="button" class="btn-acceso" (click)="irAMesas()">
+              <span class="acceso-icon">🪑</span>
+              <span>Salón de Mesas</span>
+            </button>
+            <button type="button" class="btn-acceso" (click)="irAComanda()">
+              <span class="acceso-icon">📝</span>
+              <span>Tomar Comanda</span>
+            </button>
+          }
+          @if (puedeBarra()) {
+            <button type="button" class="btn-acceso" (click)="irABarra()">
+              <span class="acceso-icon">🍸</span>
+              <span>Barra KDS</span>
+            </button>
+          }
+          @if (puedeCaja()) {
+            <button type="button" class="btn-acceso" (click)="irACaja()">
+              <span class="acceso-icon">💵</span>
+              <span>Cobro POS</span>
+            </button>
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
